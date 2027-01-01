@@ -41,13 +41,16 @@ PC Power Monitor adalah aplikasi desktop Windows yang ditulis dengan Rust native
 
 | Fitur | Keterangan |
 |---|---|
-| **Monitoring realtime** | Sampel setiap 2 detik dengan rincian CPU, GPU, dan baseline komponen lain |
+| **Monitoring realtime** | Sampel setiap 1/2/5 detik (bisa diatur) dengan rincian CPU, GPU, dan baseline komponen lain |
 | **Estimasi biaya** | Proyeksi Rp/jam dan Rp/hari, serta kWh dan Rp untuk hari ini dan bulan ini |
 | **Grafik** | 24 jam (rata-rata per menit) dan 7 hari (rata-rata per jam), dengan tooltip, garis rata-rata, dan jeda saat tidak ada data |
-| **Riwayat harian** | kWh, biaya, rata-rata, dan puncak per hari, disimpan 90 hari |
+| **Riwayat harian** | kWh, biaya, rata-rata, dan puncak per hari, disimpan 90 hari, bisa **diekspor ke CSV** |
+| **Mode gelap** | Tema Sistem/Terang/Gelap, tombol **GELAP/TERANG** di bar atas, pintasan **Ctrl+D** |
 | **Preset tarif PLN** | 450 VA subsidi, 900 VA subsidi, 900 VA RTM, 1300–2200 VA, 3500 VA+, atau tarif kustom |
 | **Setup sensor sekali klik** | Memasang dan menyalakan LibreHardwareMonitor langsung dari aplikasi |
 | **Tray dan autostart** | Berjalan di background, watt live di tooltip, single instance |
+| **Pintasan keyboard** | Ctrl+1 Pantau, Ctrl+2 Riwayat, Ctrl+3 Pengaturan, Ctrl+D tema |
+| **Apa yang baru** | Tombol di Pengaturan membuka popup catatan perubahan (`CHANGELOG.md`) |
 | **Update otomatis** | Cek otomatis saat start; tombol **PASANG UPDATE** mengunduh exe baru, mengganti file, lalu menjalankan ulang aplikasi |
 
 | Riwayat | Pengaturan |
@@ -57,9 +60,10 @@ PC Power Monitor adalah aplikasi desktop Windows yang ditulis dengan Rust native
 ## Mulai cepat
 
 1. Unduh `PC-Power-Monitor-<versi>.exe` dari [Releases](https://github.com/mharits197/pc-power-monitor/releases/latest).
-2. Simpan di folder permanen, lalu jalankan. Tidak perlu instalasi.
+2. Simpan di folder permanen, lalu jalankan. Tidak perlu instalasi (portable, satu file).
 3. Jika status menampilkan `ESTIMASI · LHM TIDAK TERDETEKSI`, klik **PASANG LHM** atau **NYALAKAN LHM**, lalu setujui prompt administrator.
 4. Buka tab **Pengaturan**, pilih golongan tarif PLN, lalu klik **SIMPAN**.
+5. Opsional: aktifkan autostart, atur tema (Sistem/Terang/Gelap) dan interval sampel di Pengaturan.
 
 ## Persyaratan
 
@@ -120,6 +124,8 @@ baseline = watt di stopkontak − watt CPU − watt GPU
 | TDP CPU (W) | Otomatis (`65` jika CPU tidak dikenali) | 1–500 | Hanya dipakai saat LHM tidak aktif |
 | Mode | Auto | Auto / Manual | Sensor dan estimasi, atau watt tetap |
 | Watt manual (W) | `200` | 0–5000 | Hanya untuk mode Manual |
+| Tema | Sistem | Sistem / Terang / Gelap | Mengikuti OS atau dikunci manual |
+| Interval sampel | 2 detik | 1 / 2 / 5 detik | Lebih rapat = grafik lebih halus, file history lebih besar |
 | Autostart | Nonaktif | – | Mulai tersembunyi di tray saat login |
 
 ## Data, privasi, dan izin

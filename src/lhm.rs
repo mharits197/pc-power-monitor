@@ -36,7 +36,9 @@ pub fn lhm_installed() -> bool {
 
 pub fn apply_lhm_config(existing: &str) -> String {
     if !existing.contains("<appSettings>") {
-        let mut out = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<configuration>\n  <appSettings>\n");
+        let mut out = String::from(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<configuration>\n  <appSettings>\n",
+        );
         for (k, v) in LHM_CONFIG_KEYS {
             out.push_str(&format!("    <add key=\"{k}\" value=\"{v}\" />\n"));
         }
@@ -106,14 +108,16 @@ pub fn run_lhm_setup() -> Result<(), String> {
     let cfg_src = tmp.join(format!("pc-power-monitor-lhm-{tag}.config"));
     let result = tmp.join(format!("pc-power-monitor-lhm-{tag}.txt"));
     let out = (|| -> Result<(), String> {
-        let existing = match fs::read_to_string(Path::new(LHM_DIR).join("LibreHardwareMonitor.config")) {
-            Ok(s) => s,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Err(format!("Gagal membaca config LHM: {e}")),
-        };
+        let existing =
+            match fs::read_to_string(Path::new(LHM_DIR).join("LibreHardwareMonitor.config")) {
+                Ok(s) => s,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+                Err(e) => return Err(format!("Gagal membaca config LHM: {e}")),
+            };
         fs::write(&cfg_src, apply_lhm_config(&existing))
             .map_err(|e| format!("Gagal menulis config sementara: {e}"))?;
-        fs::write(&script, LHM_SETUP_PS1).map_err(|e| format!("Gagal menulis script sementara: {e}"))?;
+        fs::write(&script, LHM_SETUP_PS1)
+            .map_err(|e| format!("Gagal menulis script sementara: {e}"))?;
         let mut child = Command::new("powershell")
             .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
             .arg(&script)
@@ -156,7 +160,10 @@ mod tests {
     fn apply_lhm_config_fresh_creates_minimal_xml() {
         let out = apply_lhm_config("");
         for (k, v) in LHM_CONFIG_KEYS {
-            assert!(out.contains(&format!("<add key=\"{k}\" value=\"{v}\" />")), "missing {k}={v}");
+            assert!(
+                out.contains(&format!("<add key=\"{k}\" value=\"{v}\" />")),
+                "missing {k}={v}"
+            );
         }
         assert!(out.contains("<configuration>") && out.contains("</appSettings>"));
     }
@@ -177,9 +184,18 @@ mod tests {
     fn setup_result_reads_bom_and_status() {
         assert_eq!(setup_result("\u{feff}OK\r\n"), Ok(()));
         assert_eq!(setup_result("OK"), Ok(()));
-        assert_eq!(setup_result("\u{feff}ERR:Izin admin dibatalkan."), Err("Izin admin dibatalkan.".into()));
-        assert_eq!(setup_result("ERR:Download LHM gagal."), Err("Download LHM gagal.".into()));
+        assert_eq!(
+            setup_result("\u{feff}ERR:Izin admin dibatalkan."),
+            Err("Izin admin dibatalkan.".into())
+        );
+        assert_eq!(
+            setup_result("ERR:Download LHM gagal."),
+            Err("Download LHM gagal.".into())
+        );
         assert_eq!(setup_result(""), Err("Pemasangan LHM gagal.".into()));
-        assert_eq!(setup_result("\u{feff}"), Err("Pemasangan LHM gagal.".into()));
+        assert_eq!(
+            setup_result("\u{feff}"),
+            Err("Pemasangan LHM gagal.".into())
+        );
     }
 }

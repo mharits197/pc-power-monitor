@@ -5,7 +5,7 @@ use std::{
 };
 
 use crate::{
-    sensors::{self, cpu_times, detect_tdp, now_ms, read_sample},
+    sensors::{self, detect_tdp, now_ms, read_sample},
     store::{self, Config, Sample, KEEP_DAYS},
 };
 
@@ -37,7 +37,9 @@ impl Core {
             config,
             samples,
             lhm: false,
-            cpu_prev: cpu_times(),
+            // None: first estimate sample reports 0 load instead of a
+            // startup spike measured over a few milliseconds.
+            cpu_prev: None,
             cpu_name,
             tdp_detected,
         }

@@ -19,10 +19,24 @@ pub struct Config {
     pub manual_w: f64,
     #[serde(default = "default_tdp_auto")]
     pub tdp_auto: bool,
+    /// "system" | "light" | "dark"
+    #[serde(default = "default_theme")]
+    pub theme: String,
+    /// Seconds between sensor samples (1, 2, or 5).
+    #[serde(default = "default_sample_secs")]
+    pub sample_secs: u64,
 }
 
 fn default_tdp_auto() -> bool {
     true
+}
+
+fn default_theme() -> String {
+    "system".into()
+}
+
+fn default_sample_secs() -> u64 {
+    2
 }
 
 impl Default for Config {
@@ -34,6 +48,8 @@ impl Default for Config {
             source: "auto".into(),
             manual_w: 200.0,
             tdp_auto: true,
+            theme: default_theme(),
+            sample_secs: default_sample_secs(),
         }
     }
 }
@@ -48,11 +64,19 @@ impl Config {
             }
         };
         num("tariff", self.tariff, |n| n > 0.0)?;
-        num("baselineW", self.baseline_w, |n| (0.0..=1000.0).contains(&n))?;
+        num("baselineW", self.baseline_w, |n| {
+            (0.0..=1000.0).contains(&n)
+        })?;
         num("tdpW", self.tdp_w, |n| (1.0..=500.0).contains(&n))?;
         num("manualW", self.manual_w, |n| (0.0..=5000.0).contains(&n))?;
         if self.source != "auto" && self.source != "manual" {
             return Err("Nilai source tidak valid.".into());
+        }
+        if !matches!(self.theme.as_str(), "system" | "light" | "dark") {
+            return Err("Nilai theme tidak valid.".into());
+        }
+        if !matches!(self.sample_secs, 1 | 2 | 5) {
+            return Err("Nilai sampleSecs tidak valid.".into());
         }
         Ok(())
     }
@@ -95,6 +119,17 @@ pub fn validate_config(v: &Value) -> Result<Config, String> {
         source,
         manual_w: num("manualW", |n| (0.0..=5000.0).contains(&n))?,
         tdp_auto: obj.get("tdpAuto").and_then(|x| x.as_bool()).unwrap_or(true),
+        theme: obj
+            .get("theme")
+            .and_then(|x| x.as_str())
+            .filter(|t| matches!(*t, "system" | "light" | "dark"))
+            .unwrap_or("system")
+            .to_string(),
+        sample_secs: obj
+            .get("sampleSecs")
+            .and_then(|x| x.as_u64())
+            .filter(|n| matches!(n, 1 | 2 | 5))
+            .unwrap_or(2),
     })
 }
 
@@ -109,23 +144,57 @@ pub fn load_config(dir: &Path) -> Config {
     let Some(obj) = v.as_object() else {
         return cfg;
     };
-    if let Some(n) = obj.get("tariff").and_then(|x| x.as_f64()).filter(|n| n.is_finite() && *n > 0.0) {
+    if let Some(n) = obj
+        .get("tariff")
+        .and_then(|x| x.as_f64())
+        .filter(|n| n.is_finite() && *n > 0.0)
+    {
         cfg.tariff = n;
     }
-    if let Some(n) = obj.get("baselineW").and_then(|x| x.as_f64()).filter(|n| n.is_finite() && (0.0..=1000.0).contains(n)) {
+    if let Some(n) = obj
+        .get("baselineW")
+        .and_then(|x| x.as_f64())
+        .filter(|n| n.is_finite() && (0.0..=1000.0).contains(n))
+    {
         cfg.baseline_w = n;
     }
-    if let Some(n) = obj.get("tdpW").and_then(|x| x.as_f64()).filter(|n| n.is_finite() && (1.0..=500.0).contains(n)) {
+    if let Some(n) = obj
+        .get("tdpW")
+        .and_then(|x| x.as_f64())
+        .filter(|n| n.is_finite() && (1.0..=500.0).contains(n))
+    {
         cfg.tdp_w = n;
     }
-    if let Some(n) = obj.get("manualW").and_then(|x| x.as_f64()).filter(|n| n.is_finite() && (0.0..=5000.0).contains(n)) {
+    if let Some(n) = obj
+        .get("manualW")
+        .and_then(|x| x.as_f64())
+        .filter(|n| n.is_finite() && (0.0..=5000.0).contains(n))
+    {
         cfg.manual_w = n;
     }
-    if let Some(s) = obj.get("source").and_then(|x| x.as_str()).filter(|s| *s == "auto" || *s == "manual") {
+    if let Some(s) = obj
+        .get("source")
+        .and_then(|x| x.as_str())
+        .filter(|s| *s == "auto" || *s == "manual")
+    {
         cfg.source = s.to_string();
     }
     if let Some(b) = obj.get("tdpAuto").and_then(|x| x.as_bool()) {
         cfg.tdp_auto = b;
+    }
+    if let Some(t) = obj
+        .get("theme")
+        .and_then(|x| x.as_str())
+        .filter(|t| matches!(*t, "system" | "light" | "dark"))
+    {
+        cfg.theme = t.to_string();
+    }
+    if let Some(n) = obj
+        .get("sampleSecs")
+        .and_then(|x| x.as_u64())
+        .filter(|n| matches!(n, 1 | 2 | 5))
+    {
+        cfg.sample_secs = n;
     }
     cfg
 }
@@ -178,13 +247,21 @@ mod tests {
     use super::*;
 
     fn s(t: i64, w: f64) -> Sample {
-        Sample { t, w, cpu: None, gpu: None }
+        Sample {
+            t,
+            w,
+            cpu: None,
+            gpu: None,
+        }
     }
 
     #[test]
     fn config_validation_and_store_roundtrip() {
         let bad = serde_json::json!({ "tariff": -1, "baselineW": 50, "tdpW": 65, "source": "auto", "manualW": 200 });
-        assert_eq!(validate_config(&bad).unwrap_err(), "Nilai tariff tidak valid.");
+        assert_eq!(
+            validate_config(&bad).unwrap_err(),
+            "Nilai tariff tidak valid."
+        );
         let good = serde_json::json!({ "tariff": 1352, "baselineW": 50, "tdpW": 65, "source": "manual", "manualW": 250 });
         let cfg = validate_config(&good).unwrap();
         assert_eq!(cfg.tariff, 1352.0);
@@ -212,11 +289,15 @@ mod tests {
 
     #[test]
     fn config_validate_rejects_out_of_range() {
-        let mut cfg = Config::default();
-        cfg.tdp_w = 0.5;
+        let cfg = Config {
+            tdp_w: 0.5,
+            ..Config::default()
+        };
         assert_eq!(cfg.validate().unwrap_err(), "Nilai tdpW tidak valid.");
-        cfg = Config::default();
-        cfg.source = "other".into();
+        let cfg = Config {
+            source: "other".into(),
+            ..Config::default()
+        };
         assert_eq!(cfg.validate().unwrap_err(), "Nilai source tidak valid.");
     }
 }

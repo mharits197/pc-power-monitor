@@ -14,6 +14,15 @@ colors:
   grid-line: "#D8D3C6"
   muted: "#555555"
   muted-warm: "#6A665B"
+  # Dark mode ("struk at night"): same roles, slate paper instead of cream.
+  dark-bg: "#12141A"
+  dark-paper: "#1C2029"
+  dark-ink: "#F0ECE0"
+  dark-blue: "#7FB2F0"
+  dark-blue-bg: "#142E5E"
+  dark-red: "#FF6B5E"
+  dark-warn-bg: "#3A2C14"
+  dark-hairline: "#343A47"
 typography:
   display:
     fontFamily: "Barlow Condensed, sans-serif"
@@ -92,7 +101,7 @@ components:
 
 PC Power Monitor reads like a PLN electricity token receipt: a warm paper strip on a desk holding one big live watt numeral and the rupiah total, beside a blue-ink chart card. The category default (dark dashboard with neon accent cards) is refused.
 
-The world comes from the printed receipt people in Indonesia actually hold: blue PLN header band with a red base rule, cream receipt paper with scalloped edges, dashed separators, dotted leaders between labels and values, and stamp-red ink for money and warnings. All surfaces are square-cornered; depth is one paper shadow, never glow.
+Dark mode (Sistem/Terang/Gelap, default Sistem) keeps every role and layout rule; only the palette swaps to the `dark-*` tokens above. The world comes from the printed receipt people in Indonesia actually hold: blue PLN header band with a red base rule, cream receipt paper with scalloped edges, dashed separators, dotted leaders between labels and values, and stamp-red ink for money and warnings. All surfaces are square-cornered; depth is one paper shadow, never glow.
 
 **Key Characteristics:**
 - Warm desk ground `#E9E6DC` with cream receipt cards `#F7F5EE`
@@ -138,7 +147,7 @@ Single 1100×760 window (min 880×600). 56px blue top bar with 4px red base rule
 
 ## Elevation & Depth
 
-Flat printed paper; the only shadow belongs to the receipt card: `0 10px 24px rgba(26,26,26,0.10)`. Panels and top bar carry 1px hairline borders or flat fills, no shadow.
+Flat printed paper, no drop shadows (the tiny-skia software renderer paints blurred shadows as a solid black block). Cards carry 1px hairline borders; top bar is a flat fill.
 
 ## Shapes
 
@@ -147,7 +156,7 @@ Square corners everywhere (0px radius). Form language is printed rules: 2px/1px 
 ## Components
 
 - **Top bar**: blue band, brand "PC POWER MONITOR / STRUK LISTRIK" (Barlow Bold + SemiBold in paper and pink-tint), three mono tabs (active tab is paper fill with blue text), optional red `UPDATE vX.Y.Z` button, bordered status pill (`LIVE · SENSOR (LHM)` / `ESTIMASI · LHM TIDAK TERDETEKSI` / `MANUAL · N W`).
-- **Receipt card**: scalloped paper strip with shadow. Header "STRUK PEMAKAIAN LISTRIK" + timestamp, dashed rule, warning box with red `PASANG LHM` / `NYALAKAN LHM` button when CPU watt is estimated, 98px watt numeral with blue "W", red rupiah per hour/day, dotted-leader lines (CPU, GPU, Baseline komponen, Tarif), dashed rule, Hari ini / Bulan ini totals, solid ink rule, Rata-rata / puncak line, footer "TERIMA KASIH · DATA TERSIMPAN LOKAL · MIT".
+- **Receipt card**: scalloped paper strip. Header "STRUK PEMAKAIAN LISTRIK" + timestamp, dashed rule, warning box with red `PASANG LHM` / `NYALAKAN LHM` button when CPU watt is estimated, 98px watt numeral with blue "W", red rupiah per hour/day, dotted-leader lines (CPU, GPU, Baseline komponen, Tarif), dashed rule, Hari ini / Bulan ini totals, solid ink rule, Rata-rata / puncak line, footer "TERIMA KASIH · DATA TERSIMPAN LOKAL · MIT".
 - **Chart card**: title "DAYA 24 JAM" / "DAYA 7 HARI" in blue, segmented 24 JAM / 7 HARI toggle with blue outline, blue line with 10% blue area, red dashed average line with `RATA-RATA N W` tag on paper, red latest dot, hover crosshair + bordered tooltip, integer Y ticks with `W` on lowest tick, empty-state message.
 - **History card**: "RIWAYAT HARIAN" with up to 3 rows (date mono, kWh · avg W, red cost).
 - **Summary cards**: eyebrow label + 24px value; Hari Ini blue, Bulan Ini ink, Puncak red.
@@ -166,6 +175,6 @@ Square corners everywhere (0px radius). Form language is printed rules: 2px/1px 
 
 ### Don't:
 - **Don't** add rounded corners, gradients, or colored glow shadows.
-- **Don't** use dark dashboard surfaces or neon accents.
+- **Don't** use neon accents. Dark mode is the same receipt at night — slate paper `#1C2029`, cream ink, sky-blue `#7FB2F0`, coral red `#FF6B5E` — never a generic dark dashboard.
 - **Don't** introduce a third font family or a sixth color role.
 - **Don't** hide the data source: estimation, live LHM, and manual states always keep their text label.

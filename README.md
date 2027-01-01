@@ -5,6 +5,8 @@
 **Pantau daya PC secara realtime dan perkirakan biaya listriknya dalam Rupiah.**
 
 [![Release](https://img.shields.io/github/v/release/mharits197/pc-power-monitor)](https://github.com/mharits197/pc-power-monitor/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/mharits197/pc-power-monitor/total)](https://github.com/mharits197/pc-power-monitor/releases)
+[![Downloads latest](https://img.shields.io/github/downloads/mharits197/pc-power-monitor/latest/total)](https://github.com/mharits197/pc-power-monitor/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20x64-lightgrey)](#persyaratan)
 [![Rust](https://img.shields.io/badge/built%20with-Rust%20%2B%20iced-orange)](https://github.com/iced-rs/iced)

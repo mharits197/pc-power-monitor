@@ -65,6 +65,15 @@ Untuk menguji pembacaan sensor CPU secara akurat, siapkan [LibreHardwareMonitor]
 
 Pull request sebaiknya fokus pada satu topik agar mudah ditinjau.
 
+## Review dan kredit kontributor
+
+Maintainer akan me-review, menguji, dan bila perlu menambah commit perbaikan di branch PR. Kredit kontributor tetap dipertahankan:
+
+- Perbaikan dari maintainer di-push sebagai commit tambahan di atas commit kontributor (tidak menimpa atau menulis ulang author commit asli).
+- PR di-merge dengan **merge commit** (atau rebase) sehingga commit asli tetap ada di `master` dan muncul di halaman Contributors.
+- Jika terpaksa squash, sertakan `Co-authored-by: Nama <email>` di pesan commit.
+- Pastikan email commit terhubung ke akun GitHub agar commit tertaut ke profil kontributor.
+
 ## Rilis
 
 Rilis dibuat dari tag `vX.Y.Z`:
@@ -78,7 +87,7 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-Workflow [Release](.github/workflows/release.yml) akan memeriksa kecocokan tag dengan versi di `Cargo.toml`, menjalankan test, membangun exe, dan membuat GitHub Release. Tag dengan akhiran (misalnya `v1.0.0-beta.1`) ditandai sebagai pre-release.
+Workflow [Release](.github/workflows/release.yml) akan memeriksa kecocokan tag dengan versi di `Cargo.toml`, menjalankan test, membangun exe Windows dan paket Linux (`.deb`, `.rpm`, `.pkg.tar.zst`), lalu membuat GitHub Release. Tag dengan akhiran (misalnya `v1.0.0-beta.1`) ditandai sebagai pre-release.
 
 ## Lisensi
 

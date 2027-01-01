@@ -84,7 +84,8 @@ fn main() -> iced::Result {
     let icon =
         platform::icon_rgba().and_then(|(rgba, w, h)| window::icon::from_rgba(rgba, w, h).ok());
 
-    let window_settings = window::Settings {
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+    let mut window_settings = window::Settings {
         size: Size::new(1100.0, 760.0),
         min_size: Some(Size::new(880.0, 600.0)),
         position: window::Position::Centered,
@@ -93,6 +94,12 @@ fn main() -> iced::Result {
         exit_on_close_request: false,
         ..Default::default()
     };
+    #[cfg(target_os = "linux")]
+    {
+        // Match the .desktop file basename so docks/taskbars group the
+        // window with the installed icon.
+        window_settings.platform_specific.application_id = "pc-power-monitor".to_string();
+    }
 
     let boot_core = core.clone();
     let boot_rx = rx.clone();

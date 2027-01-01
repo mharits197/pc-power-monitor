@@ -93,10 +93,27 @@ pub struct Sample {
 }
 
 pub fn data_dir() -> PathBuf {
-    std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("pc-power-monitor")
+    #[cfg(windows)]
+    {
+        std::env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("pc-power-monitor")
+    }
+    #[cfg(target_os = "linux")]
+    {
+        // XDG Base Directory: $XDG_DATA_HOME or ~/.local/share
+        let base = std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+            .unwrap_or_else(|| PathBuf::from("."));
+        base.join("pc-power-monitor")
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        PathBuf::from(".").join("pc-power-monitor")
+    }
 }
 
 #[cfg(test)]

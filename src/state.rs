@@ -15,6 +15,7 @@ pub struct Core {
     pub samples: Vec<Sample>,
     pub lhm: bool,
     pub cpu_prev: Option<(u64, u64)>,
+    pub rapl_prev: Option<sensors::RaplPrev>,
     pub cpu_name: Option<String>,
     pub tdp_detected: Option<f64>,
 }
@@ -40,6 +41,7 @@ impl Core {
             // None: first estimate sample reports 0 load instead of a
             // startup spike measured over a few milliseconds.
             cpu_prev: None,
+            rapl_prev: None,
             cpu_name,
             tdp_detected,
         }
@@ -56,7 +58,7 @@ impl Core {
     pub fn poll_once(&mut self) -> Option<Sample> {
         let mut cfg = self.config.clone();
         cfg.tdp_w = self.effective_tdp();
-        let (sample, lhm_ok) = read_sample(&cfg, &mut self.cpu_prev)?;
+        let (sample, lhm_ok) = read_sample(&cfg, &mut self.cpu_prev, &mut self.rapl_prev)?;
         self.lhm = lhm_ok;
         store::append_sample(&self.dir, &sample);
         self.samples.push(sample.clone());

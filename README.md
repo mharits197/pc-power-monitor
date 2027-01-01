@@ -6,23 +6,27 @@
 
 [![Release](https://img.shields.io/github/v/release/mharits197/pc-power-monitor)](https://github.com/mharits197/pc-power-monitor/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey)](#persyaratan)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20x64-lightgrey)](#persyaratan)
 [![Rust](https://img.shields.io/badge/built%20with-Rust%20%2B%20iced-orange)](https://github.com/iced-rs/iced)
 
 [Download](https://github.com/mharits197/pc-power-monitor/releases/latest) ·
+[Panduan Linux](docs/linux.md) ·
 [Panduan LHM](docs/lhm-setup.md) ·
-[Changelog](CHANGELOG.md) ·
-[Laporkan bug](https://github.com/mharits197/pc-power-monitor/issues)
+[Changelog](CHANGELOG.md)
 
-![Tab Pantau](docs/images/monitor.png)
+| Terang | Gelap |
+|---|---|
+| ![Tab Pantau mode terang](docs/images/linux-light.png) | ![Tab Pantau mode gelap](docs/images/linux-dark.png) |
 
 </div>
 
-PC Power Monitor adalah aplikasi desktop Windows yang ditulis dengan Rust native (iced). Aplikasi membaca daya CPU dan GPU, menambahkan perkiraan daya komponen lain, lalu mengubahnya menjadi kWh dan Rupiah berdasarkan tarif PLN. Satu file `.exe` portable, tanpa installer, tanpa WebView2, dan seluruh data tersimpan lokal.
+PC Power Monitor adalah aplikasi desktop **Windows dan Linux** yang ditulis dengan Rust native (iced). Aplikasi membaca daya CPU dan GPU, menambahkan perkiraan daya komponen lain, lalu mengubahnya menjadi kWh dan Rupiah berdasarkan tarif PLN. Tanpa WebView, tanpa telemetri, dan seluruh data tersimpan lokal.
+
 
 ## Daftar isi
 
 - [Fitur](#fitur)
+- [Install](#install)
 - [Mulai cepat](#mulai-cepat)
 - [Persyaratan](#persyaratan)
 - [Cara perhitungan](#cara-perhitungan)
@@ -47,34 +51,62 @@ PC Power Monitor adalah aplikasi desktop Windows yang ditulis dengan Rust native
 | **Riwayat harian** | kWh, biaya, rata-rata, dan puncak per hari, disimpan 90 hari, bisa **diekspor ke CSV** |
 | **Mode gelap** | Tema Sistem/Terang/Gelap, tombol **GELAP/TERANG** di bar atas, pintasan **Ctrl+D** |
 | **Preset tarif PLN** | 450 VA subsidi, 900 VA subsidi, 900 VA RTM, 1300–2200 VA, 3500 VA+, atau tarif kustom |
-| **Setup sensor sekali klik** | Memasang dan menyalakan LibreHardwareMonitor langsung dari aplikasi |
+| **Setup sensor sekali klik** | Windows: memasang LibreHardwareMonitor dari aplikasi. Linux: tombol **IZINKAN SENSOR** untuk izin baca RAPL |
 | **Tray dan autostart** | Berjalan di background, watt live di tooltip, single instance |
 | **Pintasan keyboard** | Ctrl+1 Pantau, Ctrl+2 Riwayat, Ctrl+3 Pengaturan, Ctrl+D tema |
 | **Apa yang baru** | Tombol di Pengaturan membuka popup catatan perubahan (`CHANGELOG.md`) |
-| **Update otomatis** | Cek otomatis saat start; tombol **PASANG UPDATE** mengunduh exe baru, mengganti file, lalu menjalankan ulang aplikasi |
+| **Update** | Cek otomatis saat start. Windows: **PASANG UPDATE** mengganti exe. Linux: membuka halaman rilis (update lewat package manager) |
 
 | Riwayat | Pengaturan |
 |---|---|
 | ![Tab Riwayat](docs/images/history.png) | ![Tab Pengaturan](docs/images/settings.png) |
 
-## Mulai cepat
+## Install
+
+### Linux
+
+Unduh paket untuk distro kamu dari [Releases](https://github.com/mharits197/pc-power-monitor/releases/latest), lalu pasang:
+
+| Distro | Paket | Perintah install |
+|---|---|---|
+| Debian / Ubuntu / Mint | `pc-power-monitor_<versi>-1_amd64.deb` | `sudo apt install ./pc-power-monitor_<versi>-1_amd64.deb` |
+| Fedora / RHEL / openSUSE | `pc-power-monitor-<versi>-1.x86_64.rpm` | `sudo dnf install ./pc-power-monitor-<versi>-1.x86_64.rpm` |
+| Arch / Manjaro / CachyOS | `pc-power-monitor-<versi>-1-x86_64.pkg.tar.zst` | `sudo pacman -U pc-power-monitor-<versi>-1-x86_64.pkg.tar.zst` |
+
+Paket membutuhkan **glibc ≥ 2.39** (Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch terkini). Setelah terpasang, jalankan dari menu aplikasi (**PC Power Monitor**) atau terminal:
+
+```bash
+pc-power-monitor            # jalankan aplikasi
+pc-power-monitor --version  # cek versi
+pc-power-monitor --help     # bantuan
+```
+
+Update di Linux: unduh paket versi baru dari Releases lalu jalankan perintah install yang sama; data dan pengaturanmu tetap tersimpan.
+
+### Windows
 
 1. Unduh `PC-Power-Monitor-<versi>.exe` dari [Releases](https://github.com/mharits197/pc-power-monitor/releases/latest).
 2. Simpan di folder permanen, lalu jalankan. Tidak perlu instalasi (portable, satu file).
-3. Jika status menampilkan `ESTIMASI · LHM TIDAK TERDETEKSI`, klik **PASANG LHM** atau **NYALAKAN LHM**, lalu setujui prompt administrator.
-4. Buka tab **Pengaturan**, pilih golongan tarif PLN, lalu klik **SIMPAN**.
-5. Opsional: aktifkan autostart, atur tema (Sistem/Terang/Gelap) dan interval sampel di Pengaturan.
+
+## Mulai cepat
+
+1. Jalankan aplikasi. Jika status menampilkan `ESTIMASI`, sensor CPU belum terbaca dan watt masih perkiraan beban × TDP.
+2. **Windows:** klik **PASANG LHM** atau **NYALAKAN LHM**, lalu setujui prompt administrator. **Linux:** klik **IZINKAN SENSOR**, lalu setujui prompt admin (sekali saja; izinnya bertahan lewat aturan udev).
+3. Buka tab **Pengaturan**, pilih golongan tarif PLN, lalu klik **SIMPAN**.
+4. Opsional: aktifkan autostart, atur tema (Sistem/Terang/Gelap) dan interval sampel di Pengaturan.
 
 ## Persyaratan
 
-| Komponen | Status | Kegunaan |
+| Komponen | Windows | Linux |
 |---|---|---|
-| Windows 10/11 x64 | Wajib | Sistem operasi yang didukung |
-| [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (LHM) | Disarankan | Daya CPU dari sensor. Perlu hak administrator dan web server di port `8085` |
-| GPU NVIDIA dengan `nvidia-smi` di `PATH` | Opsional | Daya GPU. Tanpa ini, GPU dihitung 0 W |
-| Koneksi internet | Opsional | Pemasangan LHM dan cek update |
+| Sistem operasi | Windows 10/11 x64 | Distro x86_64 glibc ≥ 2.39 |
+| Sensor daya CPU | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (disarankan, hak administrator, web server port `8085`) | RAPL (`/sys/class/powercap`) atau hwmon `zenpower`; izin baca diatur tombol **IZINKAN SENSOR** |
+| GPU NVIDIA | `nvidia-smi` di `PATH` (opsional) | `nvidia-smi` dari driver NVIDIA (opsional) |
+| GPU AMD | Belum dibaca | hwmon `amdgpu` (otomatis bila ada) |
+| Tray | Bawaan Windows | StatusNotifierItem: KDE native, GNOME perlu ekstensi AppIndicator |
+| Koneksi internet | Opsional (pemasangan LHM, cek update) | Opsional (cek update) |
 
-Pemasangan LHM secara manual dijelaskan di [docs/lhm-setup.md](docs/lhm-setup.md).
+Pemasangan LHM manual: [docs/lhm-setup.md](docs/lhm-setup.md). Detail Linux (sensor, tray, izin RAPL, keamanan): [docs/linux.md](docs/linux.md).
 
 ## Cara perhitungan
 
@@ -82,7 +114,7 @@ Pemasangan LHM secara manual dijelaskan di [docs/lhm-setup.md](docs/lhm-setup.md
 |---|---|
 | Daya total (mode Auto) | `CPU + GPU + baseline` |
 | Daya total (mode Manual) | Watt tetap yang diisi pengguna |
-| Daya CPU tanpa LHM | `beban CPU × TDP` |
+| Daya CPU tanpa sensor | `beban CPU × TDP` |
 | Energi per sampel (kWh) | `watt × Δt_ms / 3.600.000.000` |
 | Biaya | `total kWh × tarif` |
 | Proyeksi per jam / per hari | `watt saat ini / 1000 × tarif`, lalu `× 24` untuk per hari |
@@ -95,7 +127,8 @@ Pemasangan LHM secara manual dijelaskan di [docs/lhm-setup.md](docs/lhm-setup.md
 - **Sampling di worker thread terpisah** — UI tetap responsif; data dikirim lewat channel `mpsc`.
 - **Downsampling grafik** — data 24 jam diagregasi menjadi 1440 bucket per menit dan 7 hari menjadi 168 bucket per jam, sehingga jumlah titik yang digambar konstan berapa pun panjang history.
 - **Penyimpanan append-only** — sampel ditulis ke `history.jsonl`; retensi 90 hari dipangkas saat aplikasi dimuat.
-- **Tanpa telemetri** — tidak ada data pemakaian yang dikirim keluar; satu-satunya koneksi eksternal adalah cek rilis GitHub dan unduhan LHM.
+- **Tema palet semantik** — satu palet terang dan satu palet gelap ("struk" tetap struk di malam hari); mode Sistem mengikuti OS.
+- **Tanpa telemetri** — tidak ada data pemakaian yang dikirim keluar; koneksi eksternal hanya cek rilis GitHub dan unduhan LHM (Windows).
 
 ## Akurasi dan batasan
 
@@ -103,8 +136,8 @@ Pemasangan LHM secara manual dijelaskan di [docs/lhm-setup.md](docs/lhm-setup.md
 > Angka yang ditampilkan adalah **estimasi**, bukan pengukuran daya di stopkontak dan bukan tagihan PLN. Untuk angka aktual, gunakan watt meter atau smart plug.
 
 - Baseline mewakili motherboard, RAM, storage, fan, dan rugi PSU. Nilainya tetap dan tidak mengikuti beban.
-- Tanpa LHM, daya CPU dihitung dari beban dan TDP sehingga bisa berbeda cukup jauh dari kondisi nyata.
-- GPU AMD dan Intel belum dibaca. Pada sistem multi-GPU NVIDIA, hanya GPU pertama yang dihitung.
+- Tanpa sensor, daya CPU dihitung dari beban dan TDP sehingga bisa berbeda cukup jauh dari kondisi nyata.
+- GPU Intel tidak dihitung terpisah (sudah termasuk domain package CPU). Pada sistem multi-GPU, hanya GPU pertama yang dihitung.
 - Monitor dan perangkat eksternal tidak termasuk, kecuali dimasukkan ke baseline.
 - Proyeksi Rp/hari mengasumsikan daya saat ini bertahan 24 jam.
 - Preset tarif tertanam di aplikasi. Cocokkan dengan tarif PLN yang berlaku.
@@ -121,7 +154,7 @@ baseline = watt di stopkontak − watt CPU − watt GPU
 |---|---|---|---|
 | Tarif (Rp/kWh) | `1444,7` | > 0 | Preset PLN atau nilai kustom |
 | Baseline komponen (W) | `50` | 0–1000 | Daya yang tidak terukur sensor |
-| TDP CPU (W) | Otomatis (`65` jika CPU tidak dikenali) | 1–500 | Hanya dipakai saat LHM tidak aktif |
+| TDP CPU (W) | Otomatis (`65` jika CPU tidak dikenali) | 1–500 | Hanya dipakai saat sensor tidak aktif |
 | Mode | Auto | Auto / Manual | Sensor dan estimasi, atau watt tetap |
 | Watt manual (W) | `200` | 0–5000 | Hanya untuk mode Manual |
 | Tema | Sistem | Sistem / Terang / Gelap | Mengikuti OS atau dikunci manual |
@@ -130,7 +163,12 @@ baseline = watt di stopkontak − watt CPU − watt GPU
 
 ## Data, privasi, dan izin
 
-Data disimpan di `%APPDATA%\pc-power-monitor\`:
+Data disimpan lokal:
+
+| Platform | Folder data |
+|---|---|
+| Windows | `%APPDATA%\pc-power-monitor\` |
+| Linux | `~/.local/share/pc-power-monitor/` (mengikuti `$XDG_DATA_HOME`) |
 
 | File | Isi |
 |---|---|
@@ -141,11 +179,11 @@ Data pemakaian tidak diunggah. Koneksi jaringan yang dilakukan:
 
 | Tujuan | Kapan |
 |---|---|
-| `127.0.0.1:8085` (lokal) | Membaca sensor LHM |
+| `127.0.0.1:8085` (lokal, Windows) | Membaca sensor LHM |
 | `api.github.com` | Saat aplikasi dimulai dan saat klik **CEK UPDATE** |
-| `github.com` | Mengunduh LHM saat pemasangan |
+| `github.com` | Mengunduh LHM saat pemasangan (Windows) |
 
-### Yang dilakukan tombol Pasang / Nyalakan LHM
+### Yang dilakukan tombol Pasang / Nyalakan LHM (Windows)
 
 Proses ini berjalan sebagai administrator ([`src/lhm-setup.ps1`](src/lhm-setup.ps1)):
 
@@ -156,6 +194,10 @@ Proses ini berjalan sebagai administrator ([`src/lhm-setup.ps1`](src/lhm-setup.p
 > [!NOTE]
 > Jika Anda memakai LHM untuk memantau sensor lain, lakukan setup [secara manual](docs/lhm-setup.md) agar konfigurasi Anda tidak berubah.
 
+### Yang dilakukan tombol Izinkan Sensor (Linux)
+
+Counter energi RAPL hanya bisa dibaca root sejak CVE-2020-8694. Tombol ini meminta izin admin sekali lewat `pkexec`, membuat counter bisa dibaca user biasa, dan memasang aturan udev `/etc/udev/rules.d/99-pc-power-monitor-rapl.rules` agar izinnya bertahan setelah reboot. Catatan keamanan dan cara mencabutnya ada di [docs/linux.md](docs/linux.md).
+
 ## Performa
 
 Diukur pada i5-10400F (12 thread), RAM 24 GB, Windows 11, sumber sensor LHM, aplikasi di background:
@@ -165,7 +207,7 @@ Diukur pada i5-10400F (12 thread), RAM 24 GB, Windows 11, sumber sensor LHM, apl
 | CPU | ~0,25% total (~0,16% saat di tray) |
 | RAM | ~154 MB working set, ~234 MB private |
 | Ukuran exe | ~8,1 MB |
-| Disk | ~2,1 MB/hari jika aktif nonstop, maksimal ~190 MB |
+| Disk | ~2,1 MB/hari jika aktif nonstop (interval 2 detik), maksimal ~190 MB |
 
 Angka di atas belum termasuk proses LHM. Cara meringankan LHM ada di [panduan langkah 7](docs/lhm-setup.md).
 
@@ -173,13 +215,33 @@ Angka di atas belum termasuk proses LHM. Cara meringankan LHM ada di [panduan la
 
 | Gejala | Solusi |
 |---|---|
-| Status tetap `ESTIMASI` | Pastikan LHM berjalan sebagai administrator, lalu buka `http://127.0.0.1:8085/data.json` dan cari `CPU Package` |
+| Status tetap `ESTIMASI` (Windows) | Pastikan LHM berjalan sebagai administrator, lalu buka `http://127.0.0.1:8085/data.json` dan cari `CPU Package` |
 | `CPU Package` tidak muncul | Pastikan LHM dijalankan sebagai administrator, lalu restart LHM |
-| GPU menampilkan `0 W` | Jalankan `nvidia-smi` di terminal untuk memastikan perintahnya tersedia |
-| Jendela hilang setelah ditutup | Aplikasi masih berjalan di tray. Klik ikonnya, atau pilih **Keluar** untuk menutup |
+| Status tetap `ESTIMASI` (Linux) | Klik **IZINKAN SENSOR** dan setujui prompt admin. Jika tombol tidak muncul, CPU/sistem tidak mengekspos sensor RAPL/hwmon |
+| GPU menampilkan `0 W` | Jalankan `nvidia-smi` di terminal untuk memastikan perintahnya tersedia (NVIDIA). GPU AMD terbaca otomatis lewat hwmon di Linux |
+| Jendela hilang setelah ditutup | Aplikasi masih berjalan di tray. Klik ikonnya, atau pilih **Keluar** untuk menutup. Di GNOME tanpa ekstensi AppIndicator tidak ada tray, jadi menutup jendela akan keluar dari aplikasi |
 | Autostart tidak jalan setelah exe dipindah | Matikan lalu aktifkan kembali autostart di Pengaturan |
+| Garis grafik tidak tampil (Linux, VM/rendering software) | Paksa renderer software: `WGPU_BACKEND=vulkan VK_ICD_FILENAMES=/nonexistent pc-power-monitor` |
 
 ## Uninstall
+
+### Linux
+
+```bash
+sudo apt remove pc-power-monitor        # Debian/Ubuntu/Mint
+sudo dnf remove pc-power-monitor        # Fedora/RHEL/openSUSE
+sudo pacman -R pc-power-monitor         # Arch/Manjaro/CachyOS
+```
+
+Opsional, hapus data dan sisa integrasi:
+
+```bash
+rm -rf ~/.local/share/pc-power-monitor                  # config + history
+rm -f ~/.config/autostart/pc-power-monitor.desktop      # autostart
+sudo rm -f /etc/udev/rules.d/99-pc-power-monitor-rapl.rules  # izin RAPL, bila pernah IZINKAN SENSOR
+```
+
+### Windows
 
 1. Matikan autostart di **Pengaturan**.
 2. Pilih **Keluar** dari menu tray, lalu hapus file `.exe`.
@@ -192,7 +254,7 @@ schtasks /Delete /TN LibreHardwareMonitor /F
 
 ## Development
 
-**Prasyarat:** Windows, [Rust stable](https://rustup.rs/) (edition 2021), dan MSVC Build Tools.
+**Prasyarat:** [Rust stable](https://rustup.rs/) (edition 2021). Windows: MSVC Build Tools. Linux: `libxkbcommon-dev` dan `libwayland-dev` (Debian/Ubuntu) atau padanannya.
 
 ```bash
 git clone https://github.com/mharits197/pc-power-monitor.git
@@ -200,37 +262,49 @@ cd pc-power-monitor
 
 cargo run                 # jalankan versi debug
 cargo test                # unit test
-cargo build --release     # target/release/pc-power-monitor.exe
+cargo build --release     # target/release/pc-power-monitor(.exe)
 ```
+
+Paket Linux (`.deb` + `.rpm` + `.pkg.tar.zst` ke `dist/`):
+
+```bash
+./packaging/build-linux-packages.sh
+```
+
+Skrip membutuhkan `dpkg-deb` untuk `.deb`, `rpmbuild` (paket `rpm`) untuk `.rpm`, dan `zstd` untuk `.pkg.tar.zst`; format yang tool-nya tidak ada dilewati.
 
 ### Struktur project
 
 ```text
 src/
-├── main.rs          # entry point, window, single instance
+├── main.rs          # entry point, window, single instance, --help/--version
 ├── app.rs           # state UI, update, view, worker thread
 ├── state.rs         # state inti: config dan sampel
-├── sensors.rs       # LHM, nvidia-smi, beban CPU, deteksi TDP
-├── calc.rs          # kWh, biaya, agregasi, format angka
+├── sensors.rs       # LHM/RAPL/hwmon, nvidia-smi/AMD, beban CPU, deteksi TDP
+├── calc.rs          # kWh, biaya, agregasi, CSV, format angka
 ├── store.rs         # persistensi JSON/JSONL, retensi
-├── lhm.rs           # instalasi dan konfigurasi LHM
-├── lhm-setup.ps1    # script setup dengan hak administrator
-├── platform.rs      # tray, autostart, integrasi Windows
+├── lhm.rs           # setup sensor sekali klik (LHM di Windows, izin RAPL di Linux)
+├── lhm-setup.ps1    # script setup LHM dengan hak administrator
+├── platform.rs      # tray, autostart, tema sistem, integrasi OS
 ├── update.rs        # cek rilis GitHub
-└── ui/              # tema, grafik canvas, elemen dekoratif
+└── ui/              # palet terang/gelap, grafik canvas, elemen dekoratif
+packaging/
+├── build-linux-packages.sh   # rakit .deb/.rpm/.pkg.tar.zst
+└── linux/                    # desktop entry
 ```
 
 Token desain antarmuka didokumentasikan di [DESIGN.md](DESIGN.md).
 
 ### Rilis
 
-Push tag `v*` memicu [workflow Release](.github/workflows/release.yml): memeriksa kecocokan tag dengan versi di `Cargo.toml`, menjalankan test, membangun exe, lalu membuat GitHub Release. Tag dengan akhiran (mis. `v1.0.0-beta.1`) ditandai sebagai pre-release.
+Naikkan versi di `Cargo.toml`, perbarui [CHANGELOG.md](CHANGELOG.md), lalu tag:
 
 ```bash
-# setelah menaikkan versi di Cargo.toml dan memperbarui CHANGELOG.md
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
+
+Push tag `v*` memicu [workflow Release](.github/workflows/release.yml) yang membangun exe Windows dan membuat GitHub Release. Paket Linux dibangun dengan `packaging/build-linux-packages.sh` dan diunggah ke rilis tag yang sama.
 
 ## Kontribusi
 
@@ -246,7 +320,8 @@ Ringkasan:
 ## Kredit
 
 - [iced](https://github.com/iced-rs/iced) untuk GUI
-- [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) untuk pembacaan sensor
+- [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) untuk pembacaan sensor di Windows
+- [ksni](https://github.com/iovxw/ksni) untuk tray StatusNotifierItem di Linux
 - Font [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed) dan [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono) (SIL Open Font License)
 
 ## Lisensi

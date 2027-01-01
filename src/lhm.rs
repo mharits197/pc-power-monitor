@@ -1,13 +1,19 @@
+#[cfg(windows)]
 use std::{
     fs,
     path::{Path, PathBuf},
+};
+use std::{
     process::Command,
     sync::atomic::{AtomicBool, Ordering},
 };
 
+#[cfg(windows)]
 pub const LHM_DIR: &str = r"C:\Tools\LibreHardwareMonitor";
+#[cfg(windows)]
 const LHM_SETUP_PS1: &str = include_str!("lhm-setup.ps1");
 
+#[cfg(windows)]
 const LHM_CONFIG_KEYS: [(&str, &str); 15] = [
     ("runWebServerMenuItem", "true"),
     ("updateIntervalMenuItem", "3"),
@@ -26,14 +32,30 @@ const LHM_CONFIG_KEYS: [(&str, &str); 15] = [
     ("powerMonitorMenuItem", "false"),
 ];
 
+#[cfg(windows)]
 pub fn lhm_exe_path() -> PathBuf {
     Path::new(LHM_DIR).join("LibreHardwareMonitor.exe")
 }
 
+/// Windows: LibreHardwareMonitor is installed. Linux: a CPU power sensor
+/// (RAPL/hwmon) exists on this machine, readable or not. The UI uses this to
+/// decide whether the one-click sensor setup button makes sense.
+#[cfg(windows)]
 pub fn lhm_installed() -> bool {
     lhm_exe_path().is_file()
 }
 
+#[cfg(target_os = "linux")]
+pub fn lhm_installed() -> bool {
+    crate::sensors::cpu_sensor_present()
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn lhm_installed() -> bool {
+    false
+}
+
+#[cfg(windows)]
 pub fn apply_lhm_config(existing: &str) -> String {
     if !existing.contains("<appSettings>") {
         let mut out = String::from(
@@ -70,6 +92,7 @@ pub fn apply_lhm_config(existing: &str) -> String {
     lines.join("\n") + "\n"
 }
 
+#[cfg(windows)]
 pub fn setup_result(result_text: &str) -> Result<(), String> {
     let t = result_text.trim_start_matches('\u{feff}').trim();
     if t == "OK" {
@@ -81,6 +104,7 @@ pub fn setup_result(result_text: &str) -> Result<(), String> {
     Err(t.strip_prefix("ERR:").unwrap_or(t).to_string())
 }
 
+#[cfg(windows)]
 pub fn run_lhm_setup() -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     static BUSY: AtomicBool = AtomicBool::new(false);
@@ -152,10 +176,96 @@ pub fn run_lhm_setup() -> Result<(), String> {
     out
 }
 
+/// Linux equivalent of the LHM one-click setup: RAPL `energy_uj` is
+/// root-only on most distros (CVE-2020-8694), so ask for admin once via
+/// pkexec to (a) make the counters readable now and (b) install a udev rule
+/// that keeps them readable after reboot. Removing
+/// /etc/udev/rules.d/99-pc-power-monitor-rapl.rules revokes it.
+#[cfg(target_os = "linux")]
+pub fn run_lhm_setup() -> Result<(), String> {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Err("Pengaturan sensor sedang berjalan.".into());
+    }
+    struct Unbusy;
+    impl Drop for Unbusy {
+        fn drop(&mut self) {
+            BUSY.store(false, Ordering::SeqCst);
+        }
+    }
+    let _unbusy = Unbusy;
+
+    if crate::sensors::cpu_sensor_readable() {
+        return Ok(());
+    }
+    if !crate::sensors::cpu_sensor_present() {
+        return Err("Sensor daya CPU (RAPL/hwmon) tidak ditemukan di sistem ini.".into());
+    }
+
+    // Fixed script, no user input interpolated. The udev rule re-applies the
+    // chmod whenever the powercap device appears (boot, module reload).
+    const SCRIPT: &str = r#"
+set -e
+cat > /etc/udev/rules.d/99-pc-power-monitor-rapl.rules <<'RULE'
+# PC Power Monitor: izinkan user biasa membaca counter energi RAPL.
+# Ini membuka kembali kanal samping yang ditutup CVE-2020-8694.
+# Hapus file ini untuk mencabut izinnya.
+SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", ACTION=="add|change", RUN+="/bin/chmod a+r /sys%p/energy_uj"
+RULE
+chmod a+r /sys/class/powercap/intel-rapl:*/energy_uj
+"#;
+    let mut child = Command::new("pkexec")
+        .args(["sh", "-c", SCRIPT])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                "pkexec tidak ditemukan. Pasang polkit, atau ikuti panduan Linux untuk izin RAPL manual.".to_string()
+            } else {
+                format!("Gagal menjalankan pkexec: {e}")
+            }
+        })?;
+    // The polkit prompt waits for the user; give it three minutes.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                return match status.code() {
+                    Some(0) => Ok(()),
+                    // pkexec: 126 = prompt dismissed, 127 = not authorized.
+                    Some(126) => Err("Izin admin dibatalkan.".into()),
+                    Some(127) => Err(
+                        "Izin admin ditolak atau polkit tidak tersedia. Ikuti panduan Linux untuk izin RAPL manual."
+                            .into(),
+                    ),
+                    _ => Err("Pengaturan izin sensor gagal.".into()),
+                };
+            }
+            Ok(None) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("Waktu pengaturan sensor habis.".into());
+            }
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn run_lhm_setup() -> Result<(), String> {
+    Err("Setup sensor tidak didukung di platform ini.".into())
+}
+
 #[cfg(test)]
 mod tests {
+    #[cfg(windows)]
     use super::*;
 
+    #[cfg(windows)]
     #[test]
     fn apply_lhm_config_fresh_creates_minimal_xml() {
         let out = apply_lhm_config("");
@@ -168,6 +278,7 @@ mod tests {
         assert!(out.contains("<configuration>") && out.contains("</appSettings>"));
     }
 
+    #[cfg(windows)]
     #[test]
     fn apply_lhm_config_preserves_other_keys_and_updates_existing() {
         let existing = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<configuration>\n  <appSettings>\n    <add key=\"/intelcpu/0/load/0/plot\" value=\"false\" />\n    <add key=\"runWebServerMenuItem\" value=\"false\" />\n    <add key=\"updateIntervalMenuItem\" value=\"1\" />\n  </appSettings>\n</configuration>\n";
@@ -180,6 +291,7 @@ mod tests {
         assert!(out.contains("<add key=\"cpuMenuItem\" value=\"true\" />"));
     }
 
+    #[cfg(windows)]
     #[test]
     fn setup_result_reads_bom_and_status() {
         assert_eq!(setup_result("\u{feff}OK\r\n"), Ok(()));

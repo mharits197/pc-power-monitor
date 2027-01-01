@@ -373,7 +373,7 @@ pub fn spawn_lhm_setup(tx: mpsc::Sender<WorkerEvent>) {
                 let mut live = false;
                 for _ in 0..10 {
                     thread::sleep(Duration::from_secs(1));
-                    if sensors::read_lhm().is_some() {
+                    if sensors::cpu_sensor_live() {
                         live = true;
                         break;
                     }
@@ -381,7 +381,14 @@ pub fn spawn_lhm_setup(tx: mpsc::Sender<WorkerEvent>) {
                 if live {
                     Ok(())
                 } else {
-                    Err("LHM terpasang tapi sensor belum terdeteksi. Cek panduan LHM.".into())
+                    #[cfg(windows)]
+                    {
+                        Err("LHM terpasang tapi sensor belum terdeteksi. Cek panduan LHM.".into())
+                    }
+                    #[cfg(not(windows))]
+                    {
+                        Err("Sensor belum terbaca. Cek panduan Linux untuk izin RAPL.".into())
+                    }
                 }
             }
         };
@@ -416,6 +423,7 @@ pub struct App {
     export_msg: Option<String>,
     changelog_open: bool,
     changelog_text: String,
+    hidden_ticks: u8,
     reset_confirm: bool,
     update: UpdateState,
     now: i64,
@@ -475,6 +483,7 @@ impl App {
             export_msg: None,
             changelog_open: false,
             changelog_text: crate::changelog::for_version(VERSION),
+            hidden_ticks: 0,
             reset_confirm: false,
             update: UpdateState::Checking,
             should_exit: false,
@@ -583,6 +592,7 @@ impl App {
 
     fn hide_window(&mut self) -> Task<Message> {
         self.window_visible = false;
+        self.hidden_ticks = 0;
         match self.window_id {
             Some(id) => window::set_mode(id, window::Mode::Hidden),
             None => Task::none(),
@@ -591,6 +601,7 @@ impl App {
 
     fn show_window(&mut self) -> Task<Message> {
         self.window_visible = true;
+        self.hidden_ticks = 0;
         match self.window_id {
             Some(id) => Task::batch([
                 window::set_mode(id, window::Mode::Windowed),
@@ -710,11 +721,24 @@ impl App {
                         TrayAction::Quit => return iced::exit(),
                     }
                 }
+                // Autostart on a tray host that never appears (or is late):
+                // show the window after a 5 s grace period so the process is
+                // never invisible with no way back.
+                if !self.window_visible {
+                    self.hidden_ticks = self.hidden_ticks.saturating_add(1);
+                    if self.hidden_ticks >= 10 && !platform::tray_available() {
+                        return self.show_window();
+                    }
+                }
                 Task::none()
             }
             Message::CloseRequested(id) => {
                 self.window_id = Some(id);
-                self.hide_window()
+                if platform::tray_available() {
+                    self.hide_window()
+                } else {
+                    iced::exit()
+                }
             }
             Message::WindowFound(id) => {
                 self.window_id = id;

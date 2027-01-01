@@ -63,14 +63,22 @@ pub fn kwh_of(samples: &[&Sample]) -> f64 {
 
 pub fn energies(samples: &[Sample]) -> Vec<f64> {
     (0..samples.len())
-        .map(|i| energy_at(if i > 0 { Some(&samples[i - 1]) } else { None }, &samples[i]))
+        .map(|i| {
+            energy_at(
+                if i > 0 { Some(&samples[i - 1]) } else { None },
+                &samples[i],
+            )
+        })
         .collect()
 }
 
 pub fn summarize(samples: &[Sample], tariff: f64, now: i64) -> Summary {
     let today_key = day_key(now);
     let month = month_key(now);
-    let today: Vec<&Sample> = samples.iter().filter(|s| day_key(s.t) == today_key).collect();
+    let today: Vec<&Sample> = samples
+        .iter()
+        .filter(|s| day_key(s.t) == today_key)
+        .collect();
     let today_kwh = kwh_of(&today);
     let e = energies(samples);
     let month_kwh: f64 = samples
@@ -261,18 +269,40 @@ pub fn hhmmss(t: i64) -> String {
         .unwrap_or_default()
 }
 
+/// Daily history as CSV for spreadsheets. Semicolon separator and decimal
+/// commas match Indonesian Excel/LibreOffice defaults.
+pub fn history_csv(rows: &[HistoryRow]) -> String {
+    let num = |v: f64, decimals: usize| format!("{v:.decimals$}").replace('.', ",");
+    let mut out = String::from("tanggal;kwh;biaya_rp;rata_rata_w;puncak_w\n");
+    for r in rows {
+        out.push_str(&format!(
+            "{};{};{};{};{}\n",
+            r.date,
+            num(r.kwh, 3),
+            num(r.cost, 2),
+            num(r.avg_w, 1),
+            num(r.max_w, 1)
+        ));
+    }
+    out
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn s(t: i64, w: f64) -> Sample {
-        Sample { t, w, cpu: None, gpu: None }
+        Sample {
+            t,
+            w,
+            cpu: None,
+            gpu: None,
+        }
     }
 
     #[test]
     fn kwh_uses_actual_dt_and_ignores_gaps() {
-        let one_sec = vec![s(0, 100.0), s(2000, 100.0), s(4000, 100.0)];
+        let one_sec = [s(0, 100.0), s(2000, 100.0), s(4000, 100.0)];
         let refs: Vec<&Sample> = one_sec.iter().collect();
         assert!((kwh_of(&refs) - 100.0 * 2000.0 * 2.0 / 3.6e9).abs() < 1e-15);
         let gap_samples = [s(0, 100.0), s(60000, 100.0)];
@@ -296,7 +326,10 @@ mod tests {
 
     #[test]
     fn summarize_stats_and_history() {
-        let now = Local.with_ymd_and_hms(2026, 12, 30, 12, 0, 0).unwrap().timestamp_millis();
+        let now = Local
+            .with_ymd_and_hms(2026, 12, 30, 12, 0, 0)
+            .unwrap()
+            .timestamp_millis();
         let samples = vec![s(now - 4000, 100.0), s(now - 2000, 60.0), s(now, 80.0)];
         let sum = summarize(&samples, 1000.0, now);
         assert_eq!(sum.avg_w, 80.0);
@@ -311,7 +344,10 @@ mod tests {
 
     #[test]
     fn series_7d_has_168_buckets_and_null_for_empty() {
-        let now = Local.with_ymd_and_hms(2026, 12, 30, 12, 34, 0).unwrap().timestamp_millis();
+        let now = Local
+            .with_ymd_and_hms(2026, 12, 30, 12, 34, 0)
+            .unwrap()
+            .timestamp_millis();
         let samples = vec![s(now, 50.0), s(now - 1000, 70.0)];
         let out = series_7d(&samples, now);
         assert_eq!(out.len(), 168);
@@ -333,6 +369,25 @@ mod tests {
         assert_eq!(out[1439].w, Some(70.0));
         assert!(out[0].w.is_none());
         assert!(out[1].w.is_none());
+    }
+
+    #[test]
+    fn history_csv_uses_semicolon_and_decimal_comma() {
+        let rows = vec![HistoryRow {
+            date: "2026-12-31".into(),
+            kwh: 1.234,
+            cost: 1784.5,
+            avg_w: 85.04,
+            max_w: 210.0,
+        }];
+        assert_eq!(
+            history_csv(&rows),
+            "tanggal;kwh;biaya_rp;rata_rata_w;puncak_w\n2026-12-31;1,234;1784,50;85,0;210,0\n"
+        );
+        assert_eq!(
+            history_csv(&[]),
+            "tanggal;kwh;biaya_rp;rata_rata_w;puncak_w\n"
+        );
     }
 
     #[test]

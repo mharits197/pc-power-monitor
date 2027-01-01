@@ -11,7 +11,11 @@ pub const LHM_URL: &str = "http://127.0.0.1:8085/data.json";
 
 pub fn parse_number_line(out: &str) -> Option<f64> {
     let first = out.lines().map(str::trim).find(|l| !l.is_empty())?;
-    if first.is_empty() || !first.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+')) {
+    if first.is_empty()
+        || !first
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+'))
+    {
         return None;
     }
     let n: f64 = first.parse().ok()?;
@@ -95,7 +99,10 @@ pub fn read_nvidia() -> Option<f64> {
 pub fn cpu_times() -> Option<(u64, u64)> {
     use windows_sys::Win32::Foundation::FILETIME;
     use windows_sys::Win32::System::Threading::GetSystemTimes;
-    let mut idle = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+    let mut idle = FILETIME {
+        dwLowDateTime: 0,
+        dwHighDateTime: 0,
+    };
     let mut kernel = idle;
     let mut user = idle;
     let ok = unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) };
@@ -131,7 +138,9 @@ pub fn now_ms() -> i64 {
 pub fn cpu_name() -> Option<String> {
     #[cfg(windows)]
     {
-        use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+        use windows_sys::Win32::System::Registry::{
+            RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ,
+        };
         let subkey: Vec<u16> = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
             .encode_utf16()
             .chain(std::iter::once(0))
@@ -158,7 +167,7 @@ pub fn cpu_name() -> Option<String> {
         }
         let len = (size as usize / 2).saturating_sub(1).min(buf.len());
         let name = String::from_utf16_lossy(&buf[..len]).trim().to_string();
-        return (!name.is_empty()).then_some(name);
+        (!name.is_empty()).then_some(name)
     }
     #[cfg(not(windows))]
     None
@@ -182,11 +191,22 @@ pub fn cpu_tdp(name: &str) -> Option<f64> {
             .unwrap_or("");
         let starts_7_or_9 = model.starts_with('7') || model.starts_with('9');
         return Some(match tier {
-            9 => if starts_7_or_9 { 170.0 } else { 105.0 },
+            9 => {
+                if starts_7_or_9 {
+                    170.0
+                } else {
+                    105.0
+                }
+            }
             7 => {
                 if model.contains("x3d") {
-                    if starts_7_or_9 { 120.0 } else { 105.0 }
-                } else if model.contains("800x") || model.contains("900x") || model.contains("950x") {
+                    if starts_7_or_9 {
+                        120.0
+                    } else {
+                        105.0
+                    }
+                } else if model.contains("800x") || model.contains("900x") || model.contains("950x")
+                {
                     105.0
                 } else {
                     65.0
@@ -215,7 +235,14 @@ pub fn cpu_tdp(name: &str) -> Option<f64> {
             .find(|w| ["i9-", "i7-", "i5-", "i3-"].iter().any(|t| w.contains(t)))
             .and_then(|w| w.split_once('-').map(|(_, m)| m))
             .unwrap_or("");
-        let suffix: String = model.chars().rev().take_while(|c| c.is_ascii_alphabetic()).collect::<String>().chars().rev().collect();
+        let suffix: String = model
+            .chars()
+            .rev()
+            .take_while(|c| c.is_ascii_alphabetic())
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
         if model.contains('g') && model.chars().any(|c| c.is_ascii_digit()) {
             return Some(28.0);
         }
@@ -241,7 +268,10 @@ pub fn detect_tdp() -> Option<(String, f64)> {
 }
 
 /// Reads sensors once. Returns the sample and whether LHM was live.
-pub fn read_sample(cfg: &crate::store::Config, cpu_prev: &mut Option<(u64, u64)>) -> Option<(Sample, bool)> {
+pub fn read_sample(
+    cfg: &crate::store::Config,
+    cpu_prev: &mut Option<(u64, u64)>,
+) -> Option<(Sample, bool)> {
     let gpu_raw = read_nvidia().unwrap_or(0.0);
     let (cpu_w, lhm_ok) = match read_lhm() {
         Some(v) => (v.max(0.0), true),
@@ -302,12 +332,24 @@ mod tests {
 
     #[test]
     fn cpu_tdp_lookup() {
-        assert_eq!(cpu_tdp("Intel(R) Core(TM) i5-10400F CPU @ 2.90GHz"), Some(65.0));
+        assert_eq!(
+            cpu_tdp("Intel(R) Core(TM) i5-10400F CPU @ 2.90GHz"),
+            Some(65.0)
+        );
         assert_eq!(cpu_tdp("Intel(R) Core(TM) i7-12700K"), Some(125.0));
-        assert_eq!(cpu_tdp("Intel(R) Core(TM) i3-10100 CPU @ 3.60GHz"), Some(60.0));
-        assert_eq!(cpu_tdp("Intel(R) Core(TM) i7-13700HX CPU @ 2.10GHz"), Some(55.0));
+        assert_eq!(
+            cpu_tdp("Intel(R) Core(TM) i3-10100 CPU @ 3.60GHz"),
+            Some(60.0)
+        );
+        assert_eq!(
+            cpu_tdp("Intel(R) Core(TM) i7-13700HX CPU @ 2.10GHz"),
+            Some(55.0)
+        );
         assert_eq!(cpu_tdp("Intel(R) Core(TM) i5-1135G7 @ 2.40GHz"), Some(28.0));
-        assert_eq!(cpu_tdp("Intel(R) Celeron(R) N4020 CPU @ 1.10GHz"), Some(55.0));
+        assert_eq!(
+            cpu_tdp("Intel(R) Celeron(R) N4020 CPU @ 1.10GHz"),
+            Some(55.0)
+        );
         assert_eq!(cpu_tdp("AMD Ryzen 5 5600 6-Core Processor"), Some(65.0));
         assert_eq!(cpu_tdp("AMD Ryzen 7 5800X 8-Core Processor"), Some(105.0));
         assert_eq!(cpu_tdp("AMD Ryzen 7 7800X3D 8-Core Processor"), Some(120.0));

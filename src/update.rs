@@ -7,7 +7,8 @@ use std::{
 
 use serde_json::Value;
 
-pub const RELEASES_API: &str = "https://api.github.com/repos/mharits197/pc-power-monitor/releases/latest";
+pub const RELEASES_API: &str =
+    "https://api.github.com/repos/mharits197/pc-power-monitor/releases/latest";
 pub const RELEASES_PAGE: &str = "https://github.com/mharits197/pc-power-monitor/releases/latest";
 const MAX_DOWNLOAD_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -20,7 +21,8 @@ pub struct Release {
 }
 
 pub fn parse_latest(body: &str) -> Result<Release, String> {
-    let v: Value = serde_json::from_str(body).map_err(|_| "Respons update tidak valid.".to_string())?;
+    let v: Value =
+        serde_json::from_str(body).map_err(|_| "Respons update tidak valid.".to_string())?;
     let tag = v
         .get("tag_name")
         .and_then(|x| x.as_str())
@@ -124,7 +126,8 @@ pub fn download(url: &str, dest: &Path, expected_size: Option<u64>) -> Result<()
         }
     }
     let mut f = fs::File::create(dest).map_err(|_| "Gagal menulis file update.".to_string())?;
-    f.write_all(&data).map_err(|_| "Gagal menulis file update.".to_string())?;
+    f.write_all(&data)
+        .map_err(|_| "Gagal menulis file update.".to_string())?;
     f.sync_all().ok();
     Ok(())
 }
@@ -136,7 +139,8 @@ pub fn apply_update(current_exe: &Path, new_exe: &Path) -> Result<PathBuf, Strin
     if old.exists() {
         fs::remove_file(&old).ok();
     }
-    fs::rename(current_exe, &old).map_err(|_| "Gagal mengganti exe lama. Pastikan folder dapat ditulis.".to_string())?;
+    fs::rename(current_exe, &old)
+        .map_err(|_| "Gagal mengganti exe lama. Pastikan folder dapat ditulis.".to_string())?;
     if fs::rename(new_exe, current_exe).is_err() {
         fs::rename(&old, current_exe).ok();
         return Err("Gagal memasang exe baru.".into());
@@ -161,7 +165,10 @@ mod tests {
         let body = r#"{"tag_name":"v0.5.1","html_url":"https://github.com/mharits197/pc-power-monitor/releases/tag/v0.5.1","assets":[{"name":"PC-Power-Monitor-0.5.1.exe","browser_download_url":"https://github.com/mharits197/pc-power-monitor/releases/download/v0.5.1/PC-Power-Monitor-0.5.1.exe","size":8089088}]}"#;
         let r = parse_latest(body).unwrap();
         assert_eq!(r.version, "0.5.1");
-        assert_eq!(r.page_url, "https://github.com/mharits197/pc-power-monitor/releases/tag/v0.5.1");
+        assert_eq!(
+            r.page_url,
+            "https://github.com/mharits197/pc-power-monitor/releases/tag/v0.5.1"
+        );
         assert_eq!(
             r.asset_url.as_deref(),
             Some("https://github.com/mharits197/pc-power-monitor/releases/download/v0.5.1/PC-Power-Monitor-0.5.1.exe")

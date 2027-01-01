@@ -4,6 +4,20 @@ Semua perubahan penting project ini dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/), versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.7.0] - 2027-01-01
+
+### Added
+- **Mode gelap**: tema Sistem/Terang/Gelap di Pengaturan (Sistem mengikuti OS), tombol **GELAP/TERANG** di bar atas, pintasan **Ctrl+D**. Pilihan tersimpan di `config.json` (`theme`).
+- **Interval sampel** 1/2/5 detik di Pengaturan (`sampleSecs`), berlaku seketika.
+- **Ekspor CSV** riwayat harian dari tab Riwayat ke folder Downloads (pemisah `;`, desimal koma).
+- Pintasan keyboard: **Ctrl+1** Pantau, **Ctrl+2** Riwayat, **Ctrl+3** Pengaturan, **Ctrl+D** tema.
+- **Apa yang baru**: tombol kecil di Pengaturan membuka popup catatan perubahan dari `CHANGELOG.md` yang tertanam di aplikasi.
+- `--help` dan `--version` di baris perintah.
+
+### Fixed
+- Sampel estimasi pertama tidak lagi melonjak (beban CPU awal dihitung dari interval startup beberapa milidetik); sampel pertama kini melaporkan beban 0.
+- Bayangan panel struk dan dropdown dihapus: renderer software (tiny-skia) menggambarnya sebagai blok hitam dan lambat.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added

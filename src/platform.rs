@@ -24,11 +24,15 @@ pub fn icon_rgba() -> Option<(Vec<u8>, u32, u32)> {
     let rgba = match info.color_type {
         png::ColorType::Rgba => bytes.to_vec(),
         png::ColorType::Rgb => bytes
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .flat_map(|c| [c[0], c[1], c[2], 255])
             .collect(),
         png::ColorType::GrayscaleAlpha => bytes
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .flat_map(|c| [c[0], c[0], c[0], c[1]])
             .collect(),
         png::ColorType::Grayscale => bytes.iter().flat_map(|&g| [g, g, g, 255]).collect(),
@@ -123,7 +127,9 @@ fn auto_launch() -> Option<auto_launch::AutoLaunch> {
 }
 
 pub fn autostart_enabled() -> bool {
-    auto_launch().map(|a| a.is_enabled().unwrap_or(false)).unwrap_or(false)
+    auto_launch()
+        .map(|a| a.is_enabled().unwrap_or(false))
+        .unwrap_or(false)
 }
 
 pub fn set_autostart(enabled: bool) -> bool {
@@ -244,5 +250,46 @@ pub fn bring_to_front() {
             ShowWindow(hwnd, SW_RESTORE);
             SetForegroundWindow(hwnd);
         }
+    }
+}
+
+/// Whether the OS is currently in dark mode, when it can be determined.
+/// Windows: AppsUseLightTheme registry value.
+#[cfg(windows)]
+pub fn system_dark() -> Option<bool> {
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    let subkey: Vec<u16> = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+        .encode_utf16()
+        .chain(Some(0))
+        .collect();
+    let name: Vec<u16> = "AppsUseLightTheme".encode_utf16().chain(Some(0)).collect();
+    let mut value: u32 = 1;
+    let mut size = 4u32;
+    let rc = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            name.as_ptr(),
+            RRF_RT_REG_DWORD,
+            std::ptr::null_mut(),
+            &mut value as *mut u32 as *mut _,
+            &mut size,
+        )
+    };
+    (rc == 0).then_some(value == 0)
+}
+
+#[cfg(not(windows))]
+pub fn system_dark() -> Option<bool> {
+    None
+}
+
+/// Resolve a stored theme mode ("system" | "light" | "dark") to dark or not.
+/// Unknown system preference falls back to light (the original look).
+pub fn resolve_dark(mode: &str) -> bool {
+    match mode {
+        "dark" => true,
+        "light" => false,
+        _ => system_dark().unwrap_or(false),
     }
 }

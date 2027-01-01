@@ -3,7 +3,7 @@ use iced::{
     alignment::{Horizontal, Vertical},
     mouse,
     widget::canvas::{self, Action, Event, Frame, Geometry, Path, Program, Stroke, Text},
-    Color, Point, Rectangle, Size,
+    Point, Rectangle, Size,
 };
 
 use crate::calc::{self, SeriesPoint};
@@ -80,11 +80,11 @@ impl<Message> Program<Message, iced::Theme> for ChartProgram<'_> {
         let valid: Vec<&SeriesPoint> = self.points.iter().filter(|p| p.w.is_some()).collect();
         if valid.is_empty() {
             frame.fill_text(Text {
-                content: "Belum ada sampel. Biarkan aplikasi berjalan — data masuk tiap 2 detik."
+                content: "Belum ada sampel. Biarkan aplikasi berjalan — data masuk otomatis."
                     .to_string(),
                 position: Point::new(w / 2.0, h / 2.0 - 8.0),
                 max_width: (w - 48.0).max(80.0),
-                color: theme::MUTED2,
+                color: theme::muted2(),
                 size: iced::Pixels(12.0),
                 font: theme::mono(),
                 align_x: Horizontal::Center.into(),
@@ -121,8 +121,14 @@ impl<Message> Program<Message, iced::Theme> for ChartProgram<'_> {
         let (t0, t1) = match self.range {
             Range::Day => (self.now - 86_400_000, self.now),
             Range::Week => (
-                self.points.first().map(|p| p.t).unwrap_or(self.now - 7 * 86_400_000),
-                self.points.last().map(|p| p.t + 3_600_000).unwrap_or(self.now),
+                self.points
+                    .first()
+                    .map(|p| p.t)
+                    .unwrap_or(self.now - 7 * 86_400_000),
+                self.points
+                    .last()
+                    .map(|p| p.t + 3_600_000)
+                    .unwrap_or(self.now),
             ),
         };
         let span = (t1 - t0).max(1) as f64;
@@ -134,11 +140,7 @@ impl<Message> Program<Message, iced::Theme> for ChartProgram<'_> {
         let mut guard = 0;
         while tick <= y_max + step * 0.5 && guard < 12 {
             let gy = y(tick).round() + 0.5;
-            frame.fill_rectangle(
-                Point::new(ml, gy),
-                Size::new(pw, 1.0),
-                theme::GRID,
-            );
+            frame.fill_rectangle(Point::new(ml, gy), Size::new(pw, 1.0), theme::grid());
             let is_lowest = (tick - y_min).abs() < 1e-6;
             let label = if is_lowest {
                 format!("{} W", calc::format_number(tick, 0))
@@ -148,7 +150,7 @@ impl<Message> Program<Message, iced::Theme> for ChartProgram<'_> {
             frame.fill_text(Text {
                 content: label,
                 position: Point::new(ml - 8.0, gy),
-                color: theme::MUTED2,
+                color: theme::muted2(),
                 size: iced::Pixels(10.0),
                 font: theme::mono(),
                 align_x: Horizontal::Right.into(),
@@ -177,7 +179,7 @@ impl<Message> Program<Message, iced::Theme> for ChartProgram<'_> {
             frame.fill_text(Text {
                 content: label,
                 position: Point::new(px, h - mb + 8.0),
-                color: theme::MUTED2,
+                color: theme::muted2(),
                 size: iced::Pixels(10.0),
                 font: theme::mono(),
                 align_x: ax.into(),
@@ -221,7 +223,7 @@ impl<Message> Program<Message, iced::Theme> for ChartProgram<'_> {
         for seg in &segments {
             if seg.len() == 1 {
                 let (t, v) = seg[0];
-                frame.fill(&Path::circle(Point::new(x(t), y(v)), 2.5), theme::BLUE);
+                frame.fill(&Path::circle(Point::new(x(t), y(v)), 2.5), theme::blue());
                 continue;
             }
             let line_path = Path::new(|b| {
@@ -244,11 +246,11 @@ impl<Message> Program<Message, iced::Theme> for ChartProgram<'_> {
                 b.line_to(Point::new(x(last.0), baseline));
                 b.close();
             });
-            frame.fill(&area_path, Color::from_rgba8(0x0E, 0x3A, 0x8C, 0.10));
+            frame.fill(&area_path, theme::palette().chart_fill);
             frame.stroke(
                 &line_path,
                 Stroke::default()
-                    .with_color(theme::BLUE)
+                    .with_color(theme::blue())
                     .with_width(2.5)
                     .with_line_join(canvas::LineJoin::Round)
                     .with_line_cap(canvas::LineCap::Round),
@@ -263,7 +265,7 @@ impl<Message> Program<Message, iced::Theme> for ChartProgram<'_> {
             frame.fill_rectangle(
                 Point::new(dx, ay.round()),
                 Size::new(seg_w, 1.5),
-                theme::RED,
+                theme::red(),
             );
             dx += 8.0;
         }
@@ -274,28 +276,31 @@ impl<Message> Program<Message, iced::Theme> for ChartProgram<'_> {
         let label_y = if above { ay - 6.0 } else { ay + 8.0 };
         let lx = ml + pw - 2.0 - lw;
         let ly = if above { label_y - lh } else { label_y };
-        frame.fill_rectangle(Point::new(lx, ly), Size::new(lw, lh), theme::PAPER);
+        frame.fill_rectangle(Point::new(lx, ly), Size::new(lw, lh), theme::surface());
         frame.fill_text(Text {
             content: label,
             position: Point::new(ml + pw - 4.0, label_y),
-            color: theme::RED,
+            color: theme::red(),
             size: iced::Pixels(10.0),
             font: theme::mono(),
             align_x: Horizontal::Right.into(),
-            align_y: if above { Vertical::Bottom } else { Vertical::Top },
+            align_y: if above {
+                Vertical::Bottom
+            } else {
+                Vertical::Top
+            },
             ..Default::default()
         });
 
         // highlight latest point
         if let Some(last) = valid.last() {
             let pt = Point::new(x(last.t), y(last.w.unwrap()));
-            frame.fill(&Path::circle(pt, 4.0), theme::RED);
+            frame.fill(&Path::circle(pt, 4.0), theme::red());
         }
 
         // hover crosshair + tooltip
         if let Some(c) = state.cursor {
-            if c.x >= ml - 4.0 && c.x <= ml + pw + 4.0 && c.y >= mt - 4.0 && c.y <= baseline + 4.0
-            {
+            if c.x >= ml - 4.0 && c.x <= ml + pw + 4.0 && c.y >= mt - 4.0 && c.y <= baseline + 4.0 {
                 let mut best: Option<(f32, &SeriesPoint)> = None;
                 for p in &valid {
                     let px = x(p.t);
@@ -310,9 +315,9 @@ impl<Message> Program<Message, iced::Theme> for ChartProgram<'_> {
                     frame.fill_rectangle(
                         Point::new(px.round(), mt),
                         Size::new(1.0, ph),
-                        Color::from_rgba8(0x0E, 0x3A, 0x8C, 0.35),
+                        theme::palette().chart_cursor,
                     );
-                    frame.fill(&Path::circle(Point::new(px, py), 4.0), theme::RED);
+                    frame.fill(&Path::circle(Point::new(px, py), 4.0), theme::red());
                     let text = match self.range {
                         Range::Day => format!(
                             "{} · {} W",
@@ -333,16 +338,16 @@ impl<Message> Program<Message, iced::Theme> for ChartProgram<'_> {
                     } else {
                         (py + 10.0).min(baseline - th)
                     };
-                    frame.fill_rectangle(Point::new(tx, ty), Size::new(tw, th), theme::PAPER);
+                    frame.fill_rectangle(Point::new(tx, ty), Size::new(tw, th), theme::surface());
                     frame.stroke_rectangle(
                         Point::new(tx, ty),
                         Size::new(tw, th),
-                        Stroke::default().with_color(theme::BLUE).with_width(1.0),
+                        Stroke::default().with_color(theme::blue()).with_width(1.0),
                     );
                     frame.fill_text(Text {
                         content: text,
                         position: Point::new(tx + tw / 2.0, ty + th / 2.0),
-                        color: theme::INK,
+                        color: theme::ink(),
                         size: iced::Pixels(11.0),
                         font: theme::mono(),
                         align_x: Horizontal::Center.into(),

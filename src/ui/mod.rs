@@ -36,11 +36,11 @@ impl<Message> Program<Message, iced::Theme> for Scallop {
         let mut frame = Frame::new(renderer, bounds.size());
         let w = bounds.width;
         let h = bounds.height;
-        frame.fill_rectangle(Point::ORIGIN, bounds.size(), theme::PAPER);
+        frame.fill_rectangle(Point::ORIGIN, bounds.size(), theme::surface());
         let cy = if self.top { 0.0 } else { h };
         let mut x = 5.0;
         while x < w + 5.0 {
-            frame.fill(&Path::circle(Point::new(x, cy), 4.5), theme::BG);
+            frame.fill(&Path::circle(Point::new(x, cy), 4.5), theme::bg());
             x += 10.0;
         }
         vec![frame.into_geometry()]
@@ -127,11 +127,16 @@ impl<Message> Program<Message, iced::Theme> for Dots {
     }
 }
 
-pub fn scallop<Message>(top: bool) -> canvas::Canvas<Scallop, Message, iced::Theme, iced::Renderer> {
+pub fn scallop<Message>(
+    top: bool,
+) -> canvas::Canvas<Scallop, Message, iced::Theme, iced::Renderer> {
     canvas::Canvas::new(Scallop { top })
 }
 
-pub fn dashed<Message>(color: Color, thickness: f32) -> canvas::Canvas<Dashed, Message, iced::Theme, iced::Renderer> {
+pub fn dashed<Message>(
+    color: Color,
+    thickness: f32,
+) -> canvas::Canvas<Dashed, Message, iced::Theme, iced::Renderer> {
     canvas::Canvas::new(Dashed {
         color,
         thickness,

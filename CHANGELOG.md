@@ -1,22 +1,22 @@
 # Changelog
 
-Semua perubahan penting project ini dicatat di file ini.
-
-Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/), versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
+Semua perubahan penting dicatat di file ini. Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [0.7.0] - 2027-01-01
 
 ### Added
+- **Dukungan Linux**: paket `.deb`, `.rpm`, dan `.pkg.tar.zst` x86_64 dari `packaging/build-linux-packages.sh`, lengkap dengan desktop entry dan ikon. Sensor CPU dari RAPL/hwmon `zenpower` (tombol **IZINKAN SENSOR** untuk izin baca RAPL via pkexec + aturan udev), GPU NVIDIA via `nvidia-smi` dan AMD via hwmon `amdgpu`, tray StatusNotifierItem, autostart `.desktop`, data XDG. Panduan: `docs/linux.md`.
 - **Mode gelap**: tema Sistem/Terang/Gelap di Pengaturan (Sistem mengikuti OS), tombol **GELAP/TERANG** di bar atas, pintasan **Ctrl+D**. Pilihan tersimpan di `config.json` (`theme`).
 - **Interval sampel** 1/2/5 detik di Pengaturan (`sampleSecs`), berlaku seketika.
 - **Ekspor CSV** riwayat harian dari tab Riwayat ke folder Downloads (pemisah `;`, desimal koma).
 - Pintasan keyboard: **Ctrl+1** Pantau, **Ctrl+2** Riwayat, **Ctrl+3** Pengaturan, **Ctrl+D** tema.
 - **Apa yang baru**: tombol kecil di Pengaturan membuka popup catatan perubahan dari `CHANGELOG.md` yang tertanam di aplikasi.
 - `--help` dan `--version` di baris perintah.
+- README: cara install dan uninstall lengkap untuk Linux dan Windows, screenshot terang/gelap.
 
 ### Fixed
 - Sampel estimasi pertama tidak lagi melonjak (beban CPU awal dihitung dari interval startup beberapa milidetik); sampel pertama kini melaporkan beban 0.
-- Bayangan panel struk dan dropdown dihapus: renderer software (tiny-skia) menggambarnya sebagai blok hitam dan lambat.
+- Bayangan panel struk dihapus: renderer software (tiny-skia) menggambarnya sebagai blok hitam dan lambat.
 
 ## [0.6.0] - 2026-12-31
 

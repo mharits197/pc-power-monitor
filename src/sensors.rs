@@ -3,10 +3,12 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+#[cfg(any(windows, test))]
 use serde_json::Value;
 
 use crate::store::Sample;
 
+#[cfg(windows)]
 pub const LHM_URL: &str = "http://127.0.0.1:8085/data.json";
 
 pub fn parse_number_line(out: &str) -> Option<f64> {
@@ -23,6 +25,7 @@ pub fn parse_number_line(out: &str) -> Option<f64> {
 }
 
 // LHM: "41.5 W" / "41.5" -> ambil angka di awal string (seperti parseFloat)
+#[cfg(any(windows, test))]
 pub fn parse_leading_number(s: &str) -> Option<f64> {
     let t = s.trim_start();
     let end = t
@@ -32,6 +35,7 @@ pub fn parse_leading_number(s: &str) -> Option<f64> {
     n.is_finite().then_some(n)
 }
 
+#[cfg(any(windows, test))]
 pub fn parse_lhm_data(root: &Value) -> Option<f64> {
     fn walk(node: &Value) -> Option<f64> {
         if let Some(obj) = node.as_object() {
@@ -60,6 +64,7 @@ pub fn parse_lhm_data(root: &Value) -> Option<f64> {
     walk(root)
 }
 
+#[cfg(windows)]
 pub fn read_lhm() -> Option<f64> {
     let body = ureq::get(LHM_URL)
         .timeout(Duration::from_millis(2000))
@@ -72,14 +77,16 @@ pub fn read_lhm() -> Option<f64> {
 }
 
 pub fn read_nvidia() -> Option<f64> {
-    use std::os::windows::process::CommandExt;
-    let mut child = Command::new("nvidia-smi")
-        .args(["--query-gpu=power.draw", "--format=csv,noheader,nounits"])
+    let mut cmd = Command::new("nvidia-smi");
+    cmd.args(["--query-gpu=power.draw", "--format=csv,noheader,nounits"])
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .creation_flags(0x08000000)
-        .spawn()
-        .ok()?;
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    let mut child = cmd.spawn().ok()?;
     let deadline = Instant::now() + Duration::from_millis(1500);
     loop {
         match child.try_wait() {
@@ -96,6 +103,8 @@ pub fn read_nvidia() -> Option<f64> {
     parse_number_line(&String::from_utf8_lossy(&out.stdout))
 }
 
+/// (idle, total) CPU time counters; `cpu_load` turns two readings into a load fraction.
+#[cfg(windows)]
 pub fn cpu_times() -> Option<(u64, u64)> {
     use windows_sys::Win32::Foundation::FILETIME;
     use windows_sys::Win32::System::Threading::GetSystemTimes;
@@ -111,6 +120,35 @@ pub fn cpu_times() -> Option<(u64, u64)> {
     }
     let f = |ft: FILETIME| ((ft.dwHighDateTime as u64) << 32) | ft.dwLowDateTime as u64;
     Some((f(idle), f(kernel) + f(user)))
+}
+
+/// Parse the aggregate `cpu` line of /proc/stat into (idle+iowait, total).
+#[cfg(any(target_os = "linux", test))]
+pub fn parse_proc_stat(text: &str) -> Option<(u64, u64)> {
+    let line = text.lines().find(|l| l.starts_with("cpu "))?;
+    let fields: Vec<u64> = line
+        .split_whitespace()
+        .skip(1)
+        .filter_map(|f| f.parse().ok())
+        .collect();
+    if fields.len() < 5 {
+        return None;
+    }
+    let idle = fields[3] + fields[4]; // idle + iowait
+                                      // guest/guest_nice (fields 8, 9) are already included in user/nice, so
+                                      // only the first 8 columns count toward total.
+    let total: u64 = fields.iter().take(8).sum();
+    Some((idle, total))
+}
+
+#[cfg(target_os = "linux")]
+pub fn cpu_times() -> Option<(u64, u64)> {
+    parse_proc_stat(&std::fs::read_to_string("/proc/stat").ok()?)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn cpu_times() -> Option<(u64, u64)> {
+    None
 }
 
 pub fn cpu_load(prev: Option<(u64, u64)>, cur: (u64, u64)) -> f64 {
@@ -169,7 +207,28 @@ pub fn cpu_name() -> Option<String> {
         let name = String::from_utf16_lossy(&buf[..len]).trim().to_string();
         (!name.is_empty()).then_some(name)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        let text = std::fs::read_to_string("/proc/cpuinfo").ok()?;
+        parse_cpuinfo(&text)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    None
+}
+
+/// First `model name` value from /proc/cpuinfo.
+#[cfg(any(target_os = "linux", test))]
+pub fn parse_cpuinfo(text: &str) -> Option<String> {
+    for line in text.lines() {
+        if let Some((key, value)) = line.split_once(':') {
+            if key.trim() == "model name" {
+                let name = value.trim().to_string();
+                if !name.is_empty() {
+                    return Some(name);
+                }
+            }
+        }
+    }
     None
 }
 
@@ -261,26 +320,266 @@ pub fn cpu_tdp(name: &str) -> Option<f64> {
     None
 }
 
+// ---------------------------------------------------------------------------
+// Linux sensors: CPU package power from RAPL (powercap) or hwmon, GPU power
+// from nvidia-smi or the amdgpu hwmon. RAPL `energy_uj` is root-only on most
+// distros since CVE-2020-8694; the app offers a one-click udev rule for that
+// (see lhm::run_lhm_setup) and falls back to the load x TDP estimate until
+// the counter is readable.
+
+/// Previous RAPL energy readings per package domain, for turning the counters
+/// into watts. Each socket wraps independently at its own max_energy_range_uj.
+#[derive(Clone, Debug)]
+#[allow(dead_code)] // fields are read on Linux only
+pub struct RaplPrev {
+    pub domains: Vec<(u64, u64)>,
+    pub at: Instant,
+}
+
+/// Watts between two RAPL readings, handling per-domain counter wraparound.
+#[cfg(any(target_os = "linux", test))]
+pub fn rapl_watts(prev: &RaplPrev, cur: &[(u64, u64)], now: Instant) -> Option<f64> {
+    let dt = now.duration_since(prev.at).as_secs_f64();
+    if dt < 0.1 || cur.len() != prev.domains.len() {
+        return None;
+    }
+    let mut delta_total = 0u64;
+    for ((prev_energy, prev_max), (energy, max)) in prev.domains.iter().zip(cur) {
+        let delta = if energy >= prev_energy {
+            energy - prev_energy
+        } else {
+            // Counter wrapped at this domain's max_energy_range_uj.
+            let max = if *max > 0 { *max } else { *prev_max };
+            if max == 0 {
+                return None;
+            }
+            max.saturating_sub(*prev_energy) + energy
+        };
+        delta_total = delta_total.saturating_add(delta);
+    }
+    let watts = delta_total as f64 / 1_000_000.0 / dt;
+    (watts.is_finite() && (0.0..=2000.0).contains(&watts)).then_some(watts)
+}
+
+#[cfg(target_os = "linux")]
+fn read_u64_file(path: &std::path::Path) -> Option<u64> {
+    std::fs::read_to_string(path).ok()?.trim().parse().ok()
+}
+
+/// Package RAPL domains: /sys/class/powercap/intel-rapl:N whose name is
+/// "package-*". Subdomains (intel-rapl:N:M: core/uncore/dram) are skipped so
+/// package power is not double-counted. Also covers AMD CPUs where the
+/// intel-rapl driver exposes package domains.
+#[cfg(target_os = "linux")]
+fn rapl_package_dirs() -> Vec<std::path::PathBuf> {
+    let mut dirs = Vec::new();
+    let Ok(entries) = std::fs::read_dir("/sys/class/powercap") else {
+        return dirs;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let Some(rest) = name.strip_prefix("intel-rapl:") else {
+            continue;
+        };
+        if rest.contains(':') || rest.parse::<u32>().is_err() {
+            continue;
+        }
+        let dir = entry.path();
+        let domain = std::fs::read_to_string(dir.join("name")).unwrap_or_default();
+        if domain.trim().starts_with("package") {
+            dirs.push(dir);
+        }
+    }
+    dirs.sort();
+    dirs
+}
+
+/// Per-package-domain (energy_uj, max_energy_range_uj) readings.
+/// None when no domain exists or any counter is unreadable (permission).
+#[cfg(target_os = "linux")]
+fn read_rapl_domains() -> Option<Vec<(u64, u64)>> {
+    let dirs = rapl_package_dirs();
+    if dirs.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(dirs.len());
+    for dir in &dirs {
+        let energy = read_u64_file(&dir.join("energy_uj"))?;
+        let max = read_u64_file(&dir.join("max_energy_range_uj")).unwrap_or(0);
+        out.push((energy, max));
+    }
+    Some(out)
+}
+
+/// Instant CPU power from hwmon, in watts: zenpower (core + SoC rails) or any
+/// power channel labelled CPU/Package. Values in sysfs are microwatts.
+#[cfg(target_os = "linux")]
+fn read_hwmon_cpu_power() -> Option<f64> {
+    let entries = std::fs::read_dir("/sys/class/hwmon").ok()?;
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        let name = std::fs::read_to_string(dir.join("name")).unwrap_or_default();
+        let name = name.trim();
+        if name == "zenpower" {
+            let mut total_uw = 0u64;
+            let mut found = false;
+            for i in 1..=4 {
+                if let Some(uw) = read_u64_file(&dir.join(format!("power{i}_input"))) {
+                    total_uw += uw;
+                    found = true;
+                }
+            }
+            if found && total_uw > 0 {
+                return Some(total_uw as f64 / 1_000_000.0);
+            }
+            continue;
+        }
+        for i in 1..=8 {
+            let label = std::fs::read_to_string(dir.join(format!("power{i}_label")))
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if label.contains("cpu") || label.contains("package") {
+                if let Some(uw) = read_u64_file(&dir.join(format!("power{i}_input"))) {
+                    if uw > 0 {
+                        return Some(uw as f64 / 1_000_000.0);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Live CPU package watts on Linux, or None when no sensor is readable yet.
+/// The first RAPL reading only primes the counter, so it returns the hwmon
+/// value if there is one and None otherwise (caller estimates that sample).
+#[cfg(target_os = "linux")]
+pub fn read_cpu_power_linux(prev: &mut Option<RaplPrev>) -> Option<f64> {
+    if let Some(domains) = read_rapl_domains() {
+        let now = Instant::now();
+        let watts = prev.as_ref().and_then(|p| rapl_watts(p, &domains, now));
+        *prev = Some(RaplPrev { domains, at: now });
+        if watts.is_some() {
+            return watts;
+        }
+    }
+    read_hwmon_cpu_power()
+}
+
+/// Whether a CPU power sensor exists on this machine at all (readable or not).
+/// Cached: the UI asks twice a second and sensor hardware does not hot-plug.
+#[cfg(target_os = "linux")]
+pub fn cpu_sensor_present() -> bool {
+    static PRESENT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *PRESENT.get_or_init(|| !rapl_package_dirs().is_empty() || read_hwmon_cpu_power().is_some())
+}
+
+/// Whether the CPU power sensor can actually be read right now.
+#[cfg(target_os = "linux")]
+pub fn cpu_sensor_readable() -> bool {
+    read_rapl_domains().is_some() || read_hwmon_cpu_power().is_some()
+}
+
+/// GPU watts from the amdgpu hwmon (power1_average, else power1_input; µW).
+/// Intel iGPU is skipped on purpose: it sits inside the CPU package domain,
+/// so counting it again would double-count.
+#[cfg(target_os = "linux")]
+pub fn read_amd_gpu() -> Option<f64> {
+    let cards = std::fs::read_dir("/sys/class/drm").ok()?;
+    for card in cards.flatten() {
+        let name = card.file_name();
+        let name = name.to_string_lossy();
+        if !name.starts_with("card") || name.contains('-') {
+            continue;
+        }
+        let hwmon_root = card.path().join("device/hwmon");
+        let Ok(hwmons) = std::fs::read_dir(&hwmon_root) else {
+            continue;
+        };
+        for hwmon in hwmons.flatten() {
+            let dir = hwmon.path();
+            let drv = std::fs::read_to_string(dir.join("name")).unwrap_or_default();
+            if drv.trim() != "amdgpu" {
+                continue;
+            }
+            for file in ["power1_average", "power1_input"] {
+                if let Some(uw) = read_u64_file(&dir.join(file)) {
+                    if uw > 0 {
+                        return Some(uw as f64 / 1_000_000.0);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// GPU watts: NVIDIA via nvidia-smi, plus AMD via hwmon on Linux.
+pub fn read_gpu() -> Option<f64> {
+    #[cfg(target_os = "linux")]
+    {
+        read_nvidia().or_else(read_amd_gpu)
+    }
+    #[cfg(not(target_os = "linux"))]
+    read_nvidia()
+}
+
+/// Whether the live CPU sensor source answers right now (LHM on Windows,
+/// RAPL/hwmon on Linux). Used after the one-click sensor setup.
+pub fn cpu_sensor_live() -> bool {
+    #[cfg(windows)]
+    {
+        read_lhm().is_some()
+    }
+    #[cfg(target_os = "linux")]
+    {
+        cpu_sensor_readable()
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        false
+    }
+}
+
 pub fn detect_tdp() -> Option<(String, f64)> {
     let name = cpu_name()?;
     let tdp = cpu_tdp(&name)?;
     Some((name, tdp))
 }
 
-/// Reads sensors once. Returns the sample and whether LHM was live.
+/// Reads sensors once. Returns the sample and whether the live CPU sensor
+/// source answered (LHM on Windows, RAPL/hwmon on Linux) instead of the
+/// load x TDP estimate.
 pub fn read_sample(
     cfg: &crate::store::Config,
     cpu_prev: &mut Option<(u64, u64)>,
+    rapl_prev: &mut Option<RaplPrev>,
 ) -> Option<(Sample, bool)> {
-    let gpu_raw = read_nvidia().unwrap_or(0.0);
+    let gpu_raw = read_gpu().unwrap_or(0.0);
+    // Keep the load baseline fresh every sample so the estimate is correct
+    // the moment the live sensor drops out.
+    let cur = cpu_times();
+    let load = cpu_load(*cpu_prev, cur.unwrap_or((0, 0)));
+    *cpu_prev = cur;
+    let estimate = load.clamp(0.0, 1.0) * cfg.tdp_w;
+
+    #[cfg(windows)]
+    let _ = rapl_prev;
+    #[cfg(windows)]
     let (cpu_w, lhm_ok) = match read_lhm() {
         Some(v) => (v.max(0.0), true),
-        None => {
-            let cur = cpu_times();
-            let load = cpu_load(*cpu_prev, cur.unwrap_or((0, 0)));
-            *cpu_prev = cur;
-            (load.clamp(0.0, 1.0) * cfg.tdp_w, false)
-        }
+        None => (estimate, false),
+    };
+    #[cfg(target_os = "linux")]
+    let (cpu_w, lhm_ok) = match read_cpu_power_linux(rapl_prev) {
+        Some(v) => (v.max(0.0), true),
+        None => (estimate, false),
+    };
+    #[cfg(not(any(windows, target_os = "linux")))]
+    let (cpu_w, lhm_ok) = {
+        let _ = rapl_prev;
+        (estimate, false)
     };
     let manual = cfg.source == "manual";
     let total = if manual {
@@ -356,6 +655,78 @@ mod tests {
         assert_eq!(cpu_tdp("AMD Ryzen 9 7950X 16-Core Processor"), Some(170.0));
         assert_eq!(cpu_tdp("AMD Ryzen 9 5950X 16-Core Processor"), Some(105.0));
         assert_eq!(cpu_tdp("Some Unknown CPU"), None);
+    }
+
+    #[test]
+    fn proc_stat_and_cpuinfo_parsing() {
+        let stat = "cpu  100 0 100 800 50 0 0 0 0 0\ncpu0 50 0 50 400 25 0 0 0 0 0\n";
+        assert_eq!(parse_proc_stat(stat), Some((850, 1050)));
+        // guest/guest_nice are already inside user/nice: must not inflate total.
+        let stat_guest = "cpu  100 0 100 800 50 0 0 0 999 999\n";
+        assert_eq!(parse_proc_stat(stat_guest), Some((850, 1050)));
+        assert_eq!(parse_proc_stat("intr 123\n"), None);
+        let cpuinfo = "processor\t: 0\nmodel name\t: AMD Ryzen 5 5600 6-Core Processor\n";
+        assert_eq!(
+            parse_cpuinfo(cpuinfo).as_deref(),
+            Some("AMD Ryzen 5 5600 6-Core Processor")
+        );
+        assert_eq!(parse_cpuinfo("processor : 0\n"), None);
+    }
+
+    #[test]
+    fn rapl_watts_delta_and_wrap() {
+        let t0 = Instant::now();
+        let prev = RaplPrev {
+            domains: vec![(1_000_000, 10_000_000)],
+            at: t0,
+        };
+        // +90 J over 2 s = 45 W
+        let w = rapl_watts(
+            &prev,
+            &[(91_000_000, 10_000_000)],
+            t0 + Duration::from_secs(2),
+        );
+        assert_eq!(w, Some(45.0));
+        // Wrap: counter reset past max 10_000_000 µJ; 9_000_000 -> 1_000_000
+        // is (10_000_000-9_000_000)+1_000_000 = 2 J over 2 s = 1 W.
+        let prev = RaplPrev {
+            domains: vec![(9_000_000, 10_000_000)],
+            at: t0,
+        };
+        let w = rapl_watts(
+            &prev,
+            &[(1_000_000, 10_000_000)],
+            t0 + Duration::from_secs(2),
+        );
+        assert_eq!(w, Some(1.0));
+        // Two sockets: only the first wraps, second increments by 1 J.
+        let prev = RaplPrev {
+            domains: vec![(9_000_000, 10_000_000), (1_000_000, 10_000_000)],
+            at: t0,
+        };
+        let w = rapl_watts(
+            &prev,
+            &[(1_000_000, 10_000_000), (2_000_000, 10_000_000)],
+            t0 + Duration::from_secs(2),
+        );
+        assert_eq!(w, Some(1.5));
+        // Too-short interval, socket count change, and absurd values are rejected.
+        assert_eq!(
+            rapl_watts(
+                &prev,
+                &[(9_500_000, 10_000_000), (1_000_000, 10_000_000)],
+                t0
+            ),
+            None
+        );
+        assert_eq!(
+            rapl_watts(
+                &prev,
+                &[(9_500_000, 10_000_000)],
+                t0 + Duration::from_secs(2)
+            ),
+            None
+        );
     }
 
     #[test]

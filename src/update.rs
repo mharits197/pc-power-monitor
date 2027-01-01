@@ -37,6 +37,10 @@ pub fn parse_latest(body: &str) -> Result<Release, String> {
     if version.is_empty() {
         return Err("Tag rilis kosong.".into());
     }
+    // Only Windows self-updates by swapping the exe. Linux installs are
+    // owned by the package manager (.deb/.rpm/.pkg.tar.zst), so no asset is
+    // offered for in-app install; the UI links to the release page instead.
+    #[cfg(windows)]
     let asset = v
         .get("assets")
         .and_then(|x| x.as_array())
@@ -46,6 +50,8 @@ pub fn parse_latest(body: &str) -> Result<Release, String> {
                 name.to_ascii_lowercase().ends_with(".exe")
             })
         });
+    #[cfg(not(windows))]
+    let asset: Option<&Value> = None;
     let asset_url = asset
         .and_then(|a| a.get("browser_download_url"))
         .and_then(|x| x.as_str())
@@ -117,8 +123,13 @@ pub fn download(url: &str, dest: &Path, expected_size: Option<u64>) -> Result<()
     if data.len() as u64 > MAX_DOWNLOAD_BYTES {
         return Err("Ukuran update tidak wajar.".into());
     }
+    #[cfg(windows)]
     if !data.starts_with(b"MZ") {
         return Err("File update bukan aplikasi Windows yang valid.".into());
+    }
+    #[cfg(not(windows))]
+    if !data.starts_with(b"\x7fELF") {
+        return Err("File update bukan aplikasi Linux yang valid.".into());
     }
     if let Some(size) = expected_size {
         if data.len() as u64 != size {
@@ -169,11 +180,20 @@ mod tests {
             r.page_url,
             "https://github.com/mharits197/pc-power-monitor/releases/tag/v0.5.1"
         );
-        assert_eq!(
-            r.asset_url.as_deref(),
-            Some("https://github.com/mharits197/pc-power-monitor/releases/download/v0.5.1/PC-Power-Monitor-0.5.1.exe")
-        );
-        assert_eq!(r.asset_size, Some(8089088));
+        #[cfg(windows)]
+        {
+            assert_eq!(
+                r.asset_url.as_deref(),
+                Some("https://github.com/mharits197/pc-power-monitor/releases/download/v0.5.1/PC-Power-Monitor-0.5.1.exe")
+            );
+            assert_eq!(r.asset_size, Some(8089088));
+        }
+        #[cfg(not(windows))]
+        {
+            // Linux never offers the Windows exe for in-app install.
+            assert_eq!(r.asset_url, None);
+            assert_eq!(r.asset_size, None);
+        }
         assert!(parse_latest("{}").is_err());
     }
 

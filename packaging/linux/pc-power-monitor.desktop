@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PC Power Monitor
+Comment=Pantau daya PC realtime dan perkiraan biaya listrik (Rp)
+Exec=pc-power-monitor
+Icon=pc-power-monitor
+Terminal=false
+Categories=Utility;System;Monitor;
+Keywords=power;watt;listrik;daya;energi;monitor;
+StartupWMClass=pc-power-monitor

@@ -18,6 +18,9 @@ Semua perubahan penting dicatat di file ini. Format mengikuti [Keep a Changelog]
 - Sampel estimasi pertama tidak lagi melonjak (beban CPU awal dihitung dari interval startup beberapa milidetik); sampel pertama kini melaporkan beban 0.
 - Bayangan panel struk dihapus: renderer software (tiny-skia) menggambarnya sebagai blok hitam dan lambat.
 
+### Terima kasih
+- [@andrizre](https://github.com/andrizre) untuk fondasi dukungan Linux dan mode gelap lewat [PR #1](https://github.com/mharits197/pc-power-monitor/pull/1), yang di-review dan dipecah menjadi PR #2 dan #4.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added

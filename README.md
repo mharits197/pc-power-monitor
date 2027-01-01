@@ -88,6 +88,9 @@ Update di Linux: unduh paket versi baru dari Releases lalu jalankan perintah ins
 1. Unduh `PC-Power-Monitor-<versi>.exe` dari [Releases](https://github.com/mharits197/pc-power-monitor/releases/latest).
 2. Simpan di folder permanen, lalu jalankan. Tidak perlu instalasi (portable, satu file).
 
+> [!NOTE]
+> Exe belum ditandatangani secara digital (code signing), jadi Windows Defender SmartScreen bisa menampilkan **"Windows protected your PC"** saat pertama kali dijalankan. Klik **More info → Run anyway**. Ini normal untuk aplikasi open source tanpa sertifikat code signing; exe dibangun otomatis oleh GitHub Actions dari source di repo ini pada tag rilis.
+
 ## Mulai cepat
 
 1. Jalankan aplikasi. Jika status menampilkan `ESTIMASI`, sensor CPU belum terbaca dan watt masih perkiraan beban × TDP.
@@ -215,6 +218,7 @@ Angka di atas belum termasuk proses LHM. Cara meringankan LHM ada di [panduan la
 
 | Gejala | Solusi |
 |---|---|
+| Windows Defender SmartScreen muncul saat pertama jalan | Exe belum di-code-sign. Klik **More info → Run anyway**; unduh hanya dari halaman Releases repo ini |
 | Status tetap `ESTIMASI` (Windows) | Pastikan LHM berjalan sebagai administrator, lalu buka `http://127.0.0.1:8085/data.json` dan cari `CPU Package` |
 | `CPU Package` tidak muncul | Pastikan LHM dijalankan sebagai administrator, lalu restart LHM |
 | Status tetap `ESTIMASI` (Linux) | Klik **IZINKAN SENSOR** dan setujui prompt admin. Jika tombol tidak muncul, CPU/sistem tidak mengekspos sensor RAPL/hwmon |
